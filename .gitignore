@@ -18,3 +18,6 @@ wheels/
 .env
 logs/
 *.log
+
+# Local SDD workspace
+.superpowers/

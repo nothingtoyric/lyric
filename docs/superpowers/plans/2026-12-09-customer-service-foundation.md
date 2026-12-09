@@ -73,7 +73,7 @@ customer_service/
   sql/
     001_cs_schema.sql          # cs_ tables
   init_db.py                   # idempotent CS schema initializer
-tests/customer_service/
+tests/cs/
   __init__.py
   conftest.py                  # TestClient, DB transaction wrapper, user fixture
   test_health.py
@@ -98,8 +98,8 @@ tests/customer_service/
 - Create: `customer_service/config.py`
 - Create: `customer_service/routers/__init__.py`
 - Create: `customer_service/routers/health.py`
-- Create: `tests/customer_service/__init__.py`
-- Test: `tests/customer_service/test_health.py`
+- Create: `tests/cs/__init__.py`
+- Test: `tests/cs/test_health.py`
 
 **Interfaces:**
 - Produces: `customer_service.main.app` (FastAPI instance)
@@ -122,7 +122,7 @@ def test_health_returns_service_name():
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `uv run pytest tests/customer_service/test_health.py -v`
+Run: `uv run pytest tests/cs/test_health.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'customer_service'`
 
 - [ ] **Step 3: Implement the skeleton**
@@ -182,17 +182,17 @@ app = FastAPI(title="Travel Customer Service", version="0.1.0")
 app.include_router(health_router)
 ```
 
-Also create empty `customer_service/__init__.py`, `customer_service/routers/__init__.py`, and `tests/customer_service/__init__.py`.
+Also create empty `customer_service/__init__.py`, `customer_service/routers/__init__.py`, and `tests/cs/__init__.py`.
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `uv run pytest tests/customer_service/test_health.py -v`
+Run: `uv run pytest tests/cs/test_health.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add customer_service/__init__.py customer_service/main.py customer_service/config.py customer_service/routers/__init__.py customer_service/routers/health.py tests/customer_service/__init__.py tests/customer_service/test_health.py
+git add customer_service/__init__.py customer_service/main.py customer_service/config.py customer_service/routers/__init__.py customer_service/routers/health.py tests/cs/__init__.py tests/cs/test_health.py
 git commit -m "feat(cs): add customer service skeleton and health endpoint"
 ```
 
@@ -205,7 +205,7 @@ git commit -m "feat(cs): add customer service skeleton and health endpoint"
 - Create: `customer_service/domain/enums.py`
 - Create: `customer_service/domain/models.py`
 - Create: `customer_service/domain/flows.py`
-- Test: `tests/customer_service/test_flows.py`
+- Test: `tests/cs/test_flows.py`
 
 **Interfaces:**
 - Produces: `Intent`, `ControlAction`, `FlowCode`, `FlowStatus`, `StepCode`, `TurnAction` string enums.
@@ -237,7 +237,7 @@ def test_unknown_intent_has_no_flow():
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `uv run pytest tests/customer_service/test_flows.py -v`
+Run: `uv run pytest tests/cs/test_flows.py -v`
 Expected: FAIL with `ModuleNotFoundError` or missing names.
 
 - [ ] **Step 3: Implement enums, models, and flow registry**
@@ -386,13 +386,13 @@ def flow_for_intent(intent: Intent) -> FlowDefinition | None:
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `uv run pytest tests/customer_service/test_flows.py -v`
+Run: `uv run pytest tests/cs/test_flows.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add customer_service/domain tests/customer_service/test_flows.py
+git add customer_service/domain tests/cs/test_flows.py
 git commit -m "feat(cs): add domain enums and flow registry"
 ```
 
@@ -404,7 +404,7 @@ git commit -m "feat(cs): add domain enums and flow registry"
 - Create: `customer_service/llm/__init__.py`
 - Create: `customer_service/llm/base.py`
 - Create: `customer_service/llm/mock.py`
-- Test: `tests/customer_service/test_llm_mock.py`
+- Test: `tests/cs/test_llm_mock.py`
 
 **Interfaces:**
 - Produces: `LLMInterpretation(intent, confidence, control_action, slots, clarification=None)`
@@ -444,7 +444,7 @@ def test_mock_recognizes_cancel_and_chitchat():
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `uv run pytest tests/customer_service/test_llm_mock.py -v`
+Run: `uv run pytest tests/cs/test_llm_mock.py -v`
 Expected: FAIL with missing module/classes.
 
 - [ ] **Step 3: Implement the protocol and mock**
@@ -552,13 +552,13 @@ class MockLLMClient(LLMClient):
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `uv run pytest tests/customer_service/test_llm_mock.py -v`
+Run: `uv run pytest tests/cs/test_llm_mock.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add customer_service/llm tests/customer_service/test_llm_mock.py
+git add customer_service/llm tests/cs/test_llm_mock.py
 git commit -m "feat(cs): add LLM protocol and deterministic mock client"
 ```
 
@@ -568,7 +568,7 @@ git commit -m "feat(cs): add LLM protocol and deterministic mock client"
 
 **Files:**
 - Create: `customer_service/domain/state_machine.py`
-- Test: `tests/customer_service/test_state_machine.py`
+- Test: `tests/cs/test_state_machine.py`
 
 **Interfaces:**
 - Consumes: `FlowSnapshot`, `TurnDecision`, `Intent`, `ControlAction`, `FlowStatus`, `StepCode`, `TurnAction`, `flow_for_intent`, `LLMInterpretation`.
@@ -649,7 +649,7 @@ def test_cancel_takes_precedence_over_active_flow():
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `uv run pytest tests/customer_service/test_state_machine.py -v`
+Run: `uv run pytest tests/cs/test_state_machine.py -v`
 Expected: FAIL with missing `state_machine` module.
 
 - [ ] **Step 3: Implement `StateMachine.decide`**
@@ -681,13 +681,13 @@ Required behavior:
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `uv run pytest tests/customer_service/test_state_machine.py -v`
+Run: `uv run pytest tests/cs/test_state_machine.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add customer_service/domain/state_machine.py tests/customer_service/test_state_machine.py
+git add customer_service/domain/state_machine.py tests/cs/test_state_machine.py
 git commit -m "feat(cs): add deterministic state machine core"
 ```
 
@@ -698,7 +698,7 @@ git commit -m "feat(cs): add deterministic state machine core"
 **Files:**
 - Create: `customer_service/sql/001_cs_schema.sql`
 - Create: `customer_service/init_db.py`
-- Test: `tests/customer_service/test_schema.py`
+- Test: `tests/cs/test_schema.py`
 
 **Interfaces:**
 - Produces: `customer_service.init_db.init_cs_schema() -> None`
@@ -733,7 +733,7 @@ def test_init_cs_schema_creates_tables_idempotently():
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `uv run pytest tests/customer_service/test_schema.py -v`
+Run: `uv run pytest tests/cs/test_schema.py -v`
 Expected: FAIL with missing `init_cs_schema` or missing tables.
 
 - [ ] **Step 3: Implement the schema and initializer**
@@ -779,13 +779,13 @@ Note: `pymysql` `cursor.execute` can execute multiple statements only if `client
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `uv run pytest tests/customer_service/test_schema.py -v`
+Run: `uv run pytest tests/cs/test_schema.py -v`
 Expected: PASS (requires MySQL and the seeded `travel` database, same as existing tests)
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add customer_service/sql/001_cs_schema.sql customer_service/init_db.py tests/customer_service/test_schema.py
+git add customer_service/sql/001_cs_schema.sql customer_service/init_db.py tests/cs/test_schema.py
 git commit -m "feat(cs): add CS schema and idempotent initializer"
 ```
 
@@ -801,8 +801,8 @@ git commit -m "feat(cs): add CS schema and idempotent initializer"
 - Create: `customer_service/schemas.py`
 - Create: `customer_service/routers/sessions.py`
 - Modify: `customer_service/main.py` (include sessions router)
-- Create: `tests/customer_service/conftest.py`
-- Test: `tests/customer_service/test_sessions_api.py`
+- Create: `tests/cs/conftest.py`
+- Test: `tests/cs/test_sessions_api.py`
 
 **Interfaces:**
 - Produces: `SessionRecord(id, session_no, user_id, status_code, created_at, updated_at, last_activity_at)`.
@@ -859,7 +859,7 @@ def test_cannot_read_another_users_session(client, user_id, other_user_id):
     assert response.status_code == 404
 ```
 
-`tests/customer_service/conftest.py` should provide:
+`tests/cs/conftest.py` should provide:
 - `client` using `TestClient(customer_service.main.app)`.
 - `user_id` / `other_user_id` from `SELECT id FROM users ... LIMIT 2`; skip if fewer than 2 users.
 - An autouse transaction wrapper monkeypatching `app.database.get_connection` so tests roll back (copy the `TransactionalConnection` pattern from `tests/conftest.py`).
@@ -867,7 +867,7 @@ def test_cannot_read_another_users_session(client, user_id, other_user_id):
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `uv run pytest tests/customer_service/test_sessions_api.py -v`
+Run: `uv run pytest tests/cs/test_sessions_api.py -v`
 Expected: FAIL with 404 (route not found) or missing dependencies.
 
 - [ ] **Step 3: Implement repository, dependency, schemas, router**
@@ -896,13 +896,13 @@ def get_current_user_id(
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `uv run pytest tests/customer_service/test_sessions_api.py -v`
+Run: `uv run pytest tests/cs/test_sessions_api.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add customer_service/repositories customer_service/errors.py customer_service/dependencies.py customer_service/schemas.py customer_service/routers/sessions.py customer_service/main.py tests/customer_service/conftest.py tests/customer_service/test_sessions_api.py
+git add customer_service/repositories customer_service/errors.py customer_service/dependencies.py customer_service/schemas.py customer_service/routers/sessions.py customer_service/main.py tests/cs/conftest.py tests/cs/test_sessions_api.py
 git commit -m "feat(cs): add chat repository and session APIs"
 ```
 
@@ -914,7 +914,7 @@ git commit -m "feat(cs): add chat repository and session APIs"
 - Create: `customer_service/tools/__init__.py`
 - Create: `customer_service/tools/travel_data.py`
 - Create: `customer_service/tools/registry.py`
-- Test: `tests/customer_service/test_travel_data_client.py`
+- Test: `tests/cs/test_travel_data_client.py`
 
 **Interfaces:**
 - Produces: `TravelDataError(code: str, message: str)`.
@@ -983,7 +983,7 @@ def test_missing_order_returns_none():
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `uv run pytest tests/customer_service/test_travel_data_client.py -v`
+Run: `uv run pytest tests/cs/test_travel_data_client.py -v`
 Expected: FAIL with missing module.
 
 - [ ] **Step 3: Implement the client and tool**
@@ -996,13 +996,13 @@ Expected: FAIL with missing module.
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `uv run pytest tests/customer_service/test_travel_data_client.py -v`
+Run: `uv run pytest tests/cs/test_travel_data_client.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add customer_service/tools tests/customer_service/test_travel_data_client.py
+git add customer_service/tools tests/cs/test_travel_data_client.py
 git commit -m "feat(cs): add travel-data client and order-status tool"
 ```
 
@@ -1016,8 +1016,8 @@ git commit -m "feat(cs): add travel-data client and order-status tool"
 - Create: `customer_service/routers/chat.py`
 - Modify: `customer_service/main.py` (include chat router)
 - Modify: `customer_service/schemas.py` (message request/response)
-- Create: `tests/customer_service/test_chat_service.py`
-- Create: `tests/customer_service/test_chat_api.py`
+- Create: `tests/cs/test_chat_service.py`
+- Create: `tests/cs/test_chat_api.py`
 
 **Interfaces:**
 - Produces: `ChatService(repository: ChatRepository, llm: LLMClient, tools: ToolRegistry, state_machine: StateMachine)`.
@@ -1074,7 +1074,7 @@ Also test:
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `uv run pytest tests/customer_service/test_chat_service.py tests/customer_service/test_chat_api.py -v`
+Run: `uv run pytest tests/cs/test_chat_service.py tests/cs/test_chat_api.py -v`
 Expected: FAIL with missing `ChatService`/routes.
 
 - [ ] **Step 3: Implement `ChatService` and the chat router**
@@ -1101,13 +1101,13 @@ Expected: FAIL with missing `ChatService`/routes.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `uv run pytest tests/customer_service/test_chat_service.py tests/customer_service/test_chat_api.py -v`
+Run: `uv run pytest tests/cs/test_chat_service.py tests/cs/test_chat_api.py -v`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add customer_service/services customer_service/routers/chat.py customer_service/main.py customer_service/schemas.py customer_service/repositories/chat.py tests/customer_service/test_chat_service.py tests/customer_service/test_chat_api.py
+git add customer_service/services customer_service/routers/chat.py customer_service/main.py customer_service/schemas.py customer_service/repositories/chat.py tests/cs/test_chat_service.py tests/cs/test_chat_api.py
 git commit -m "feat(cs): add non-streaming order-status chat flow"
 ```
 
@@ -1117,7 +1117,7 @@ git commit -m "feat(cs): add non-streaming order-status chat flow"
 
 **Files:**
 - Create: `customer_service/README.md`
-- Create: `tests/customer_service/test_phase1_acceptance.py`
+- Create: `tests/cs/test_phase1_acceptance.py`
 - Modify: root `README.md` (add customer service startup section)
 
 **Interfaces:**
@@ -1154,18 +1154,18 @@ def test_phase1_full_order_query_flow(client, user_id, fake_travel_data):
     assert state.json()["activeFlow"] is None
 ```
 
-The test uses the same fake dependency overrides as Task 8; `fake_travel_data` is a fixture in `tests/customer_service/conftest.py`.
+The test uses the same fake dependency overrides as Task 8; `fake_travel_data` is a fixture in `tests/cs/conftest.py`.
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `uv run pytest tests/customer_service/test_phase1_acceptance.py -v`
+Run: `uv run pytest tests/cs/test_phase1_acceptance.py -v`
 Expected: FAIL until the fixture/wiring is complete.
 
 - [ ] **Step 3: Implement documentation and fixture**
 
 - `customer_service/README.md`: startup order, env vars (`CS_APP_PORT`, `TRAVEL_DATA_BASE_URL`, `LLM_MOCK`), how to run CS schema init, how to run tests, Phase 1 supported flow, known limitations (no SSE, no product/refund/work order yet).
 - Root `README.md`: add a short "智能客服服务（Phase 1）" section linking to the CS README and PRD; do not overwrite existing content.
-- `tests/customer_service/conftest.py`: add `fake_travel_data` fixture that overrides the chat service dependency with a fake tool registry or a `TravelDataClient` backed by `httpx.MockTransport`.
+- `tests/cs/conftest.py`: add `fake_travel_data` fixture that overrides the chat service dependency with a fake tool registry or a `TravelDataClient` backed by `httpx.MockTransport`.
 
 - [ ] **Step 4: Run the full CS test suite**
 
@@ -1180,7 +1180,7 @@ Expected: PASS; no existing travel-data tests are broken by the new `customer_se
 - [ ] **Step 6: Commit**
 
 ```bash
-git add customer_service/README.md README.md tests/customer_service/test_phase1_acceptance.py tests/customer_service/conftest.py
+git add customer_service/README.md README.md tests/cs/test_phase1_acceptance.py tests/cs/conftest.py
 git commit -m "docs(cs): add phase 1 runbook and acceptance test"
 ```
 

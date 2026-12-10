@@ -32,3 +32,13 @@ def test_mock_extracts_order_no_adjacent_to_chinese_and_uppercases():
     )
 
     assert result.slots["orderNo"] == "ORD0000000001"
+
+
+def test_mock_routes_common_policy_questions_to_faq():
+    llm = MockLLMClient()
+
+    refund = asyncio.run(llm.interpret(LLMContext(message="可以退款吗")))
+    cancel = asyncio.run(llm.interpret(LLMContext(message="可以取消订单吗")))
+
+    assert refund.intent == Intent.FAQ_QUERY
+    assert cancel.intent == Intent.FAQ_QUERY

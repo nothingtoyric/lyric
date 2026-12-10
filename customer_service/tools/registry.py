@@ -6,6 +6,7 @@ import httpx
 
 from customer_service.domain.assistant import ToolDefinition
 from customer_service.repositories.tools import StaticToolRepository, ToolRepository
+from customer_service.services.rag import RagService
 
 from .travel_data import TravelDataClient, TravelDataError
 
@@ -16,10 +17,12 @@ class ToolRegistry:
         travel_data: TravelDataClient | None,
         repository: ToolRepository | None = None,
         http_transport: httpx.AsyncBaseTransport | None = None,
+        rag: RagService | None = None,
     ):
         self.travel_data = travel_data
         self.repository = repository or StaticToolRepository()
         self.http_transport = http_transport
+        self.rag = rag
 
     async def execute(
         self, tool_name: str, *, user_id: int, slots: dict[str, Any]
@@ -58,6 +61,26 @@ class ToolRegistry:
             return await self.travel_data.get_order_detail(
                 user_id, int(order["orderId"])
             )
+        if definition.tool_code == "search_faq":
+            if self.rag is None:
+                raise TravelDataError("TOOL_ERROR", "RAG 服务未配置")
+            query = slots.get("query")
+            if not query:
+                raise TravelDataError("VALIDATION_ERROR", "缺少查询词")
+            hits = self.rag.search(str(query))
+            return {
+                "hits": [
+                    {
+                        "sourceType": hit.source_type,
+                        "sourceId": hit.source_id,
+                        "title": hit.title,
+                        "category": hit.category,
+                        "content": hit.content,
+                        "score": hit.score,
+                    }
+                    for hit in hits
+                ]
+            }
         raise TravelDataError(
             "UNKNOWN_TOOL",
             f"本地工具尚未实现: {definition.tool_code}",
@@ -83,27 +106,38 @@ class ToolRegistry:
     ) -> dict[str, Any]:
         if not definition.endpoint:
             raise TravelDataError("TOOL_ERROR", "HTTP 工具缺少 endpoint")
-        try:
-            async with httpx.AsyncClient(
-                timeout=definition.timeout_ms / 1000,
-                transport=self.http_transport,
-            ) as client:
-                response = await client.post(definition.endpoint, json=slots)
-        except httpx.TimeoutException as exc:
-            raise TravelDataError("TIMEOUT", "工具调用超时") from exc
-        except httpx.HTTPError as exc:
-            raise TravelDataError("TOOL_ERROR", f"工具调用失败: {exc}") from exc
+        if not definition.endpoint.startswith(("http://", "https://")):
+            raise TravelDataError("TOOL_ERROR", "HTTP 工具 endpoint 非法")
+        for attempt in range(2):
+            try:
+                async with httpx.AsyncClient(
+                    timeout=definition.timeout_ms / 1000,
+                    transport=self.http_transport,
+                ) as client:
+                    response = await client.post(definition.endpoint, json=slots)
+            except httpx.TimeoutException as exc:
+                if attempt == 0:
+                    continue
+                raise TravelDataError("TIMEOUT", "工具调用超时") from exc
+            except httpx.InvalidURL as exc:
+                raise TravelDataError("TOOL_ERROR", f"工具 endpoint 非法: {exc}") from exc
+            except httpx.HTTPError as exc:
+                raise TravelDataError("TOOL_ERROR", f"工具调用失败: {exc}") from exc
 
-        if response.status_code >= 400:
-            raise TravelDataError(
-                "TOOL_ERROR",
-                f"工具返回错误状态: {response.status_code}",
-            )
-        try:
-            payload = response.json()
-        except ValueError as exc:
-            raise TravelDataError("TOOL_ERROR", "工具返回非 JSON") from exc
-        return payload if isinstance(payload, dict) else {"result": payload}
+            if response.status_code >= 500 and attempt == 0:
+                continue
+            if response.status_code >= 400:
+                raise TravelDataError(
+                    "TOOL_ERROR",
+                    f"工具返回错误状态: {response.status_code}",
+                )
+            try:
+                payload = response.json()
+            except ValueError as exc:
+                raise TravelDataError("TOOL_ERROR", "工具返回非 JSON") from exc
+            return payload if isinstance(payload, dict) else {"result": payload}
+
+        raise TravelDataError("TOOL_ERROR", "工具调用失败")
 
     @staticmethod
     def _validate_schema(schema: dict[str, Any], slots: dict[str, Any]) -> None:

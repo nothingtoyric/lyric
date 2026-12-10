@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import replace
@@ -8,7 +9,13 @@ from typing import Any
 
 from app.utils import format_datetime
 from customer_service.domain.assistant import MemoryRecord, RagHit
-from customer_service.domain.enums import FlowStatus, Intent, StepCode, TurnAction
+from customer_service.domain.enums import (
+    FlowCode,
+    FlowStatus,
+    Intent,
+    StepCode,
+    TurnAction,
+)
 from customer_service.domain.models import FlowSnapshot
 from customer_service.domain.state_machine import StateMachine
 from customer_service.errors import AppError
@@ -38,6 +45,8 @@ from customer_service.tools.registry import ToolRegistry
 from customer_service.tools.travel_data import TravelDataError
 
 from .locks import SESSION_LOCKS
+
+logger = logging.getLogger(__name__)
 
 
 def _flow_state_response(flow: FlowSnapshot | None) -> FlowStateResponse | None:
@@ -105,6 +114,16 @@ class ChatService:
         async with SESSION_LOCKS.lock_for(session_id):
             return await self._handle(user_id, session_id, request)
 
+    async def validate_stream_request(
+        self, user_id: int, session_id: int, request: MessageRequest
+    ) -> None:
+        """Validate errors that must be returned before SSE headers are sent."""
+        self._extract_text(request)
+        session = self.repository.get_session_for_user(session_id, user_id)
+        if session is None:
+            raise AppError(404, "会话不存在", "NOT_FOUND")
+        self._ensure_model_active(session)
+
     async def handle_stream(
         self,
         user_id: int,
@@ -113,7 +132,17 @@ class ChatService:
         disconnect: Callable[[], Awaitable[bool]] | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         async with SESSION_LOCKS.lock_for(session_id):
-            response = await self._handle(user_id, session_id, request)
+            try:
+                response = await self._handle(user_id, session_id, request)
+            except AppError as exc:
+                yield {
+                    "event": "error",
+                    "data": {
+                        "errorCode": exc.error_code,
+                        "detail": exc.detail,
+                    },
+                }
+                return
 
             yield {
                 "event": "session",
@@ -201,6 +230,26 @@ class ChatService:
             self.memories.extract_explicit(text) if self.memories is not None else None
         )
         if explicit is not None and self.memories is not None:
+            if self.memories.is_sensitive(
+                explicit.memory_key
+            ) or self.memories.is_sensitive(explicit.memory_value):
+                interpretation = LLMInterpretation(
+                    intent=Intent.LONG_MEMORY_WRITE,
+                    confidence=explicit.confidence,
+                )
+                return self._finish_turn(
+                    session=session,
+                    session_id=session_id,
+                    request=request,
+                    text=text,
+                    interpretation=interpretation,
+                    reply="抱歉，我不会记录密码、完整证件号等敏感信息。",
+                    flow=active_flow,
+                    create_flow=False,
+                    tool_results=[],
+                    memories_used=[],
+                    started_at=started_at,
+                )
             record = self.memories.upsert(
                 user_id,
                 explicit.memory_type,
@@ -453,30 +502,34 @@ class ChatService:
                 if any(tool.status == "failure" for tool in tool_results)
                 else "success"
             )
-            self.traces.record(
-                session_id=session_id,
-                model_code=session.model_code,
-                intent=interpretation.intent.value,
-                flow_code=flow.flow_code.value if flow is not None else None,
-                action="tool" if tool_results else "reply",
-                tool_name=tool_name,
-                status_code=status_code,
-                memory_refs=[record.id for record in memories_used],
-                rag_refs=[
-                    {
-                        "sourceType": hit.source_type,
-                        "sourceId": hit.source_id,
-                        "title": hit.title,
-                        "score": hit.score,
-                    }
-                    for hit in (rag_results or [])
-                ],
-                latency_ms=(
-                    int((time.perf_counter() - started_at) * 1000)
-                    if started_at is not None
-                    else 0
-                ),
-            )
+            try:
+                self.traces.record(
+                    session_id=session_id,
+                    model_code=session.model_code,
+                    intent=interpretation.intent.value,
+                    flow_code=flow.flow_code.value if flow is not None else None,
+                    action="tool" if tool_results else "reply",
+                    tool_name=tool_name,
+                    status_code=status_code,
+                    memory_refs=[record.id for record in memories_used],
+                    rag_refs=[
+                        {
+                            "sourceType": hit.source_type,
+                            "sourceId": hit.source_id,
+                            "title": hit.title,
+                            "score": hit.score,
+                        }
+                        for hit in (rag_results or [])
+                    ],
+                    latency_ms=(
+                        int((time.perf_counter() - started_at) * 1000)
+                        if started_at is not None
+                        else 0
+                    ),
+                )
+            except Exception:
+                # Trace persistence must not turn an already-saved turn into a 500.
+                logger.exception("failed to persist chat trace")
 
         active_after = self.repository.get_active_flow(session_id)
         suspended_after = self.repository.list_suspended_flows(session_id)
@@ -553,6 +606,25 @@ class ChatService:
     def _tool_error_reply(
         exc: TravelDataError, flow: FlowSnapshot
     ) -> tuple[str, FlowSnapshot]:
+        if flow.flow_code == FlowCode.WEATHER:
+            if exc.code == "NOT_FOUND":
+                return (
+                    "未找到该城市的天气信息，请核对城市后重试。",
+                    replace(
+                        flow,
+                        slots={},
+                        status=FlowStatus.ACTIVE,
+                        step=StepCode.COLLECTING_SLOTS,
+                    ),
+                )
+            return (
+                "查询天气时出现问题，请稍后重试。",
+                replace(
+                    flow,
+                    status=FlowStatus.ACTIVE,
+                    step=StepCode.INTERRUPTED,
+                ),
+            )
         if exc.code == "NOT_FOUND":
             slots = dict(flow.slots)
             slots["orderNo"] = None

@@ -45,6 +45,13 @@ def test_create_session_rejects_unknown_or_inactive_model(client, user_id):
     assert unknown.status_code == 400
     assert unknown.json()["errorCode"] == "VALIDATION_ERROR"
 
+    empty = client.post(
+        "/api/v1/chat/sessions",
+        headers=headers,
+        json={"modelCode": ""},
+    )
+    assert empty.status_code == 400
+
     execute("UPDATE cs_models SET status_code = 'inactive' WHERE model_code = 'mock-fast'")
     inactive = client.post(
         "/api/v1/chat/sessions",

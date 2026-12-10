@@ -94,6 +94,8 @@ Phase 1 已经完成“旅客侧订单状态查询”的最小闭环。为了让
   - 日志中脱敏；
   - 不记录密码、完整证件号等敏感信息。
 
+> Phase 2 实现说明：已支持显式“记住……”写入、查看、删除和按用户检索注入；系统自动抽取候选记忆并征求确认的增强流程列入 Phase 3。
+
 ### 2.4 流式输出
 
 - 新增 `POST /api/v1/chat/sessions/{sessionId}/messages/stream`，返回 `text/event-stream`。

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from customer_service.domain.enums import ControlAction, Intent
+from customer_service.domain.enums import ControlAction, FlowCode, Intent
 
 from .base import LLMClient, LLMContext, LLMInterpretation, ReplyContext
 
@@ -17,6 +17,28 @@ STATUS_LABELS = {
     "in_progress": "进行中",
     "finished": "已完成",
 }
+WEATHER_NOISE = (
+    "帮我查",
+    "查一下",
+    "查询",
+    "看看",
+    "我想",
+    "我要",
+    "帮我",
+    "查",
+    "今天",
+    "明天",
+    "后天",
+    "现在",
+    "当前",
+)
+
+
+def _clean_city(text: str) -> str:
+    value = text.strip("，,。！!？? ")
+    for word in sorted(WEATHER_NOISE, key=len, reverse=True):
+        value = value.replace(word, "")
+    return value.strip("，,。！!？? ")
 
 
 class MockLLMClient(LLMClient):
@@ -47,6 +69,28 @@ class MockLLMClient(LLMClient):
                 confidence=0.95,
                 slots={"orderNo": match.group(0).upper()} if match else {},
             )
+        if context.active_flow is not None and context.active_flow.flow_code == FlowCode.WEATHER:
+            if "天气" in text:
+                city = _clean_city(text.split("天气", 1)[0])
+            else:
+                city = _clean_city(text)
+                if any(
+                    word in text
+                    for word in ("你好", "谢谢", "取消", "继续", "不是", "没有")
+                ):
+                    city = ""
+            return LLMInterpretation(
+                intent=Intent.WEATHER_QUERY,
+                confidence=0.92,
+                slots={"city": city} if city else {},
+            )
+        if "天气" in text:
+            city = _clean_city(text.split("天气", 1)[0])
+            return LLMInterpretation(
+                intent=Intent.WEATHER_QUERY,
+                confidence=0.92,
+                slots={"city": city} if city else {},
+            )
         if any(word in text for word in ("你好", "谢谢", "在吗", "嗨")):
             return LLMInterpretation(intent=Intent.CHIT_CHAT, confidence=0.90)
         if any(
@@ -55,6 +99,8 @@ class MockLLMClient(LLMClient):
                 "政策",
                 "规则",
                 "退改",
+                "退款",
+                "取消",
                 "入住",
                 "发票",
                 "行李",
@@ -70,6 +116,11 @@ class MockLLMClient(LLMClient):
     async def generate_reply(self, context: ReplyContext) -> str:
         if context.tool_result:
             data = context.tool_result
+            if "weather" in data:
+                return (
+                    f"{data.get('city', '')}当前天气 {data.get('weather', '')}，"
+                    f"气温 {data.get('temperature', '')}℃。"
+                )
             status = str(data.get("statusCode", ""))
             label = STATUS_LABELS.get(status, status)
             parts = [f"订单 {data.get('orderNo', '')} 当前状态为 {label}"]

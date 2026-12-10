@@ -4,6 +4,7 @@ from datetime import datetime
 
 from customer_service.domain.enums import FlowStatus
 from customer_service.domain.state_machine import StateMachine
+from customer_service.errors import AppError
 from customer_service.llm.mock import MockLLMClient
 from customer_service.repositories.chat import (
     NewMessage,
@@ -153,6 +154,34 @@ class SlowLLM(MockLLMClient):
         await asyncio.sleep(0.01)
         self.active -= 1
         return await super().interpret(context)
+
+
+class ErrorFlowRepository(FakeRepository):
+    def get_active_flow(self, session_id):
+        raise AppError(500, "boom", "INTERNAL_ERROR")
+
+
+def test_stream_fallback_emits_error_event_when_handle_raises():
+    service = ChatService(ErrorFlowRepository(), MockLLMClient(), FakeTools())
+
+    async def collect():
+        return [
+            event
+            async for event in service.handle_stream(
+                10001,
+                1,
+                MessageRequest(messageType="text", content="你好"),
+            )
+        ]
+
+    events = asyncio.run(collect())
+
+    assert events == [
+        {
+            "event": "error",
+            "data": {"errorCode": "INTERNAL_ERROR", "detail": "boom"},
+        }
+    ]
 
 
 def test_chat_service_serializes_same_session_requests():

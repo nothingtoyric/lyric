@@ -31,6 +31,8 @@ async def stream_message(
     current_user_id: Annotated[int, Depends(get_current_user_id)],
     service: Annotated[ChatService, Depends(get_chat_service)],
 ):
+    await service.validate_stream_request(current_user_id, session_id, payload)
+
     async def event_source():
         async for event in service.handle_stream(
             current_user_id,

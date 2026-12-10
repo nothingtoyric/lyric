@@ -28,7 +28,7 @@ def search_rag(
     q: Annotated[str, Query(min_length=1, max_length=200)],
     current_user_id: Annotated[int, Depends(get_current_user_id)],
     service: Annotated[RagService, Depends(get_rag_service)],
-    top_k: Annotated[int, Query(alias="topK")] = 3,
+    top_k: Annotated[int, Query(alias="topK", ge=1, le=10)] = 3,
 ):
     hits = service.search(q, top_k)
     return RagSearchResponse(

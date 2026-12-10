@@ -99,7 +99,7 @@ def get_chat_service(
     return ChatService(
         repository,
         MockLLMClient(),
-        ToolRegistry(travel_data, tool_repository),
+        ToolRegistry(travel_data, tool_repository, rag=rag),
         StateMachine(),
         models=models,
         memories=memories,

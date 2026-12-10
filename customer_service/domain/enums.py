@@ -4,6 +4,7 @@ from enum import StrEnum
 class Intent(StrEnum):
     PRODUCT_INQUIRY = "product_inquiry"
     ORDER_STATUS_QUERY = "order_status_query"
+    WEATHER_QUERY = "weather_query"
     TRAVEL_INFO_QUERY = "travel_info_query"
     TRAVEL_INFO_BY_DATE = "travel_info_by_date"
     REFUND_REQUEST = "refund_request"
@@ -31,6 +32,7 @@ class ControlAction(StrEnum):
 
 class FlowCode(StrEnum):
     ORDER_STATUS = "order_status"
+    WEATHER = "weather"
 
 
 class FlowStatus(StrEnum):

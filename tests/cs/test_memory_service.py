@@ -75,11 +75,25 @@ def test_extract_explicit_memory_prefers_and_city():
 
     pref = service.extract_explicit("记住我偏好靠窗座位")
     city = service.extract_explicit("记住我常住上海")
+    with_copula = service.extract_explicit("记住我的偏好是靠窗座位")
 
     assert pref is not None and pref.memory_key == "preference"
     assert pref.memory_value == "靠窗座位"
     assert city is not None and city.memory_key == "city"
     assert city.memory_value == "上海"
+    assert with_copula is not None
+    assert with_copula.memory_value == "靠窗座位"
+
+
+def test_sensitive_memory_detection_checks_terms_and_patterns():
+    service = MemoryService(FakeMemoryRepository())
+
+    assert service.is_sensitive("护照号是E12345678")
+    assert service.is_sensitive("身份证 110101199001011234")
+    assert service.is_sensitive("手机号 13800138000")
+    assert service.is_sensitive("卡号是6222021234567890")
+    assert not service.is_sensitive("电话叫醒服务")
+    assert not service.is_sensitive("靠窗座位")
 
 
 def test_relevant_returns_own_memories_for_recommendation_query():

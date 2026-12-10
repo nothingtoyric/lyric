@@ -208,6 +208,15 @@ def _seed_phase2(cursor) -> None:
             ),
         )
 
+    cursor.execute(
+        """
+        UPDATE cs_sessions s
+        JOIN cs_models m ON m.is_default = 1 AND m.status_code = 'active'
+        SET s.model_code = m.model_code
+        WHERE s.model_code IS NULL
+        """
+    )
+
     for tool in TOOLS:
         cursor.execute(
             """

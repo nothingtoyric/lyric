@@ -10,7 +10,26 @@ MEMORY_PATTERN = re.compile(
     r"记住[，, ]*(?:我)?(?:的)?(偏好|喜欢|常住|习惯)?[：: ]*(.+)"
 )
 ALLOWED_MEMORY_TYPES = {"preference", "fact", "profile"}
-SENSITIVE_TERMS = ("密码", "身份证", "证件号")
+SENSITIVE_TERMS = (
+    "密码",
+    "身份证",
+    "证件号",
+    "护照",
+    "银行卡",
+    "信用卡",
+    "卡号",
+    "账号",
+    "手机号",
+    "电话号码",
+    "验证码",
+    "社保号",
+)
+SENSITIVE_PATTERNS = (
+    re.compile(r"(?<!\d)\d{17}[\dXx](?!\d)"),
+    re.compile(r"(?<![A-Za-z0-9])[A-Za-z]\d{7,8}(?![A-Za-z0-9])"),
+    re.compile(r"(?<!\d)\d{12,19}(?!\d)"),
+    re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)"),
+)
 RECOMMENDATION_HINTS = ("推荐", "酒店", "行程", "偏好", "记住")
 
 
@@ -43,7 +62,7 @@ class MemoryService:
             raise AppError(400, "记忆键和值不能为空", "VALIDATION_ERROR")
         if len(memory_key) > 100 or len(memory_value) > 500:
             raise AppError(400, "记忆内容过长", "VALIDATION_ERROR")
-        if any(term in memory_value for term in SENSITIVE_TERMS):
+        if self.is_sensitive(memory_key) or self.is_sensitive(memory_value):
             raise AppError(400, "不记录敏感信息", "VALIDATION_ERROR")
         confidence = max(0.0, min(float(confidence), 1.0))
         return self.repository.upsert(
@@ -64,6 +83,7 @@ class MemoryService:
             return None
         label = match.group(1) or ""
         value = match.group(2).strip("。！!，, ")
+        value = re.sub(r"^[是为]\s*", "", value).strip()
         if not value:
             return None
         key = {
@@ -78,6 +98,12 @@ class MemoryService:
             memory_key=key,
             memory_value=value[:500],
         )
+
+    @staticmethod
+    def is_sensitive(text: str) -> bool:
+        if any(term in text for term in SENSITIVE_TERMS):
+            return True
+        return any(pattern.search(text) is not None for pattern in SENSITIVE_PATTERNS)
 
     def relevant(
         self,

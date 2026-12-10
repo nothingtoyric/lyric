@@ -33,3 +33,11 @@ def test_rag_ranks_matching_document_and_returns_empty_for_no_match():
     assert hits[0].title == "入住与提前入住"
     assert hits[0].score > 0
     assert service.search("量子计算机怎么保修") == []
+
+
+def test_rag_rejects_topic_mismatch_and_uncovered_questions():
+    service = RagService(FakeRagRepository())
+
+    assert service.search("机票退改规则是什么") == []
+    assert service.search("行李丢失怎么赔偿") == []
+    assert service.search("酒店停车") == []

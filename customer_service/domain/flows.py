@@ -29,8 +29,20 @@ ORDER_STATUS_FLOW = FlowDefinition(
     completion_template="订单 {orderNo} 当前状态为 {statusCode}，应付金额 {payableAmount} 元。",
 )
 
+WEATHER_FLOW = FlowDefinition(
+    code=FlowCode.WEATHER,
+    intents=(Intent.WEATHER_QUERY,),
+    required_slots=("city",),
+    optional_slots=(),
+    slot_prompts={"city": "请提供要查询天气的城市"},
+    confirmation_required=False,
+    tool_name="get_weather",
+    completion_template="{city}当前天气 {weather}，气温 {temperature}℃。",
+)
+
 FLOW_DEFINITIONS: dict[FlowCode, FlowDefinition] = {
     ORDER_STATUS_FLOW.code: ORDER_STATUS_FLOW,
+    WEATHER_FLOW.code: WEATHER_FLOW,
 }
 
 

@@ -85,7 +85,7 @@ def create_session(
     request: SessionCreateRequest | None = None,
 ):
     requested_code = request.modelCode if request is not None else None
-    if requested_code:
+    if requested_code is not None:
         model = models.get(requested_code)
         if model is None or model.status_code != "active":
             raise AppError(400, "模型未配置或已停用", "VALIDATION_ERROR")

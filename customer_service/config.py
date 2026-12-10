@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from dotenv import load_dotenv
 
-from app.config import ROOT_DIR
+from app.config import ROOT_DIR, env_int
 
 
 @dataclass(frozen=True)
@@ -18,7 +18,7 @@ class CSConfig:
 def get_config() -> CSConfig:
     load_dotenv(ROOT_DIR / ".env", override=False)
     return CSConfig(
-        app_port=int(os.environ.get("CS_APP_PORT", "8001")),
+        app_port=env_int("CS_APP_PORT", 8001),
         travel_data_base_url=os.environ.get(
             "TRAVEL_DATA_BASE_URL", "http://127.0.0.1:8000/api/v1"
         ),

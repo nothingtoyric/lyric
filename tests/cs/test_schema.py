@@ -19,4 +19,7 @@ def test_init_cs_schema_creates_tables_idempotently():
         "cs_knowledge_chunks",
         "cs_area_refs",
         "cs_traces",
+        "cs_models",
+        "cs_memories",
+        "cs_tool_definitions",
     } <= names

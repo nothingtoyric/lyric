@@ -28,6 +28,27 @@ def test_new_session_has_empty_messages_and_state(client, user_id):
     assert state.status_code == 200
     assert state.json()["activeFlow"] is None
     assert state.json()["suspendedFlows"] == []
+    assert "lastActivityAt" in state.json()
+
+
+def test_nonexistent_or_non_numeric_user_returns_401(client):
+    for value in ("0", "999999", "abc"):
+        response = client.post(
+            "/api/v1/chat/sessions", headers={"X-User-Id": value}
+        )
+
+        assert response.status_code == 401
+        assert response.json()["errorCode"] == "UNAUTHORIZED"
+
+
+def test_invalid_session_path_uses_error_envelope(client, user_id):
+    response = client.get(
+        "/api/v1/chat/sessions/abc/state",
+        headers={"X-User-Id": str(user_id)},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["errorCode"] == "VALIDATION_ERROR"
 
 
 def test_missing_user_header_returns_401(client):

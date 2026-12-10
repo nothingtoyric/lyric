@@ -73,11 +73,12 @@ class TravelDataClient:
     async def find_order_by_no(
         self, user_id: int, order_no: str
     ) -> dict[str, Any] | None:
+        needle = order_no.strip().upper()
         for page_no in range(1, 11):
             page = await self.list_orders(user_id, page_no=page_no, page_size=100)
             items = page.get("list", [])
             for item in items:
-                if item.get("orderNo") == order_no:
+                if str(item.get("orderNo", "")).strip().upper() == needle:
                     return item
             total = int(page.get("total", 0))
             if not items or len(items) < 100 or page_no * 100 >= total:

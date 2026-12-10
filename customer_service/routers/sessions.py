@@ -129,10 +129,11 @@ def get_session_state(
     current_user_id: Annotated[int, Depends(get_current_user_id)],
     repository: Annotated[ChatRepository, Depends(get_chat_repository)],
 ):
-    _ensure_session(repository, session_id, current_user_id)
+    session = _ensure_session(repository, session_id, current_user_id)
     active_flow = repository.get_active_flow(session_id)
     suspended = repository.list_suspended_flows(session_id)
     return SessionStateResponse(
         activeFlow=_flow_response(active_flow) if active_flow else None,
         suspendedFlows=[_flow_response(flow) for flow in suspended],
+        lastActivityAt=format_datetime(session.last_activity_at),
     )

@@ -22,3 +22,13 @@ def test_mock_recognizes_cancel_and_chitchat():
 
     assert cancel.control_action == ControlAction.CANCEL
     assert chat.intent == Intent.CHIT_CHAT
+
+
+def test_mock_extracts_order_no_adjacent_to_chinese_and_uppercases():
+    result = asyncio.run(
+        MockLLMClient().interpret(
+            LLMContext(message="帮我查订单ord0000000001")
+        )
+    )
+
+    assert result.slots["orderNo"] == "ORD0000000001"

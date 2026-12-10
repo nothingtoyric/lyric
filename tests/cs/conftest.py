@@ -23,18 +23,12 @@ MOCK_ORDERS = {
 MOCK_ORDER_DETAIL = {
     "orderId": 7,
     "orderNo": "ORD0000000001",
+    "orderTypeCode": "hotel_room",
     "statusCode": "paid",
     "payableAmount": 899.0,
-    "items": [],
+    "createdAt": "2025-05-01 10:00:00",
+    "items": [{"productName": "豪华海景房", "saleAmount": 899.0}],
 }
-
-
-def _mock_travel_data_handler(request: httpx.Request) -> httpx.Response:
-    if request.url.path.endswith("/orders"):
-        return httpx.Response(200, json=MOCK_ORDERS)
-    if request.url.path.endswith("/orders/7"):
-        return httpx.Response(200, json=MOCK_ORDER_DETAIL)
-    return httpx.Response(404, json={"detail": "not found"})
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
@@ -61,13 +55,38 @@ class TransactionalConnection:
         return getattr(self._connection, name)
 
 
-@pytest.fixture(scope="session", autouse=True)
+def _mock_travel_data_handler(
+    request: httpx.Request, valid_user_ids: set[str]
+) -> httpx.Response:
+    user_id = request.headers.get("X-User-Id", "")
+    if request.url.path.endswith("/me"):
+        if user_id in valid_user_ids:
+            return httpx.Response(200, json={"userId": int(user_id)})
+        return httpx.Response(404, json={"detail": "用户不存在"})
+    if request.url.path.endswith("/orders"):
+        return httpx.Response(200, json=MOCK_ORDERS)
+    if request.url.path.endswith("/orders/7"):
+        return httpx.Response(200, json=MOCK_ORDER_DETAIL)
+    return httpx.Response(404, json={"detail": "not found"})
+
+
+@pytest.fixture(autouse=True)
+def isolated_db_transaction():
+    """Override the parent travel-data autouse DB fixture.
+
+    DB-backed CS tests opt in explicitly through ``db_transaction``; pure
+    unit tests must be able to run without a database.
+    """
+    yield
+
+
+@pytest.fixture(scope="session")
 def cs_schema():
     init_cs_schema()
 
 
-@pytest.fixture(autouse=True)
-def isolated_db_transaction(monkeypatch):
+@pytest.fixture
+def db_transaction(monkeypatch):
     connection = database_module.get_connection()
     wrapped = TransactionalConnection(connection)
     monkeypatch.setattr(database_module, "get_connection", lambda: wrapped)
@@ -79,7 +98,24 @@ def isolated_db_transaction(monkeypatch):
 
 
 @pytest.fixture
-def client():
+def fake_travel_data():
+    rows = fetch_all("SELECT id FROM users WHERE status_code <> 'inactive'")
+    valid_user_ids = {str(row["id"]) for row in rows}
+    client = TravelDataClient(
+        "http://travel-data/api/v1",
+        transport=httpx.MockTransport(
+            lambda request: _mock_travel_data_handler(request, valid_user_ids)
+        ),
+    )
+    cs_app.dependency_overrides[get_travel_data_client] = lambda: client
+    try:
+        yield client
+    finally:
+        cs_app.dependency_overrides.pop(get_travel_data_client, None)
+
+
+@pytest.fixture
+def client(cs_schema, db_transaction, fake_travel_data):
     return TestClient(cs_app)
 
 
@@ -101,16 +137,3 @@ def other_user_id():
     if len(rows) < 2:
         pytest.skip("测试数据库少于两个可用用户")
     return int(rows[1]["id"])
-
-
-@pytest.fixture
-def fake_travel_data():
-    client = TravelDataClient(
-        "http://travel-data/api/v1",
-        transport=httpx.MockTransport(_mock_travel_data_handler),
-    )
-    cs_app.dependency_overrides[get_travel_data_client] = lambda: client
-    try:
-        yield client
-    finally:
-        cs_app.dependency_overrides.pop(get_travel_data_client, None)

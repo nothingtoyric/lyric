@@ -41,6 +41,16 @@ def test_find_order_by_no_and_get_detail():
     assert detail["statusCode"] == "paid"
 
 
+def test_find_order_by_no_is_case_insensitive():
+    client = TravelDataClient(
+        "http://travel-data/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+    found = asyncio.run(client.find_order_by_no(10001, "ord0000000001"))
+
+    assert found["orderId"] == 7
+
+
 def test_missing_order_returns_none():
     client = TravelDataClient(
         "http://travel-data/api/v1",

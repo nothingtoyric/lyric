@@ -55,6 +55,7 @@ class FlowStateResponse(BaseModel):
 class SessionStateResponse(BaseModel):
     activeFlow: FlowStateResponse | None = None
     suspendedFlows: list[FlowStateResponse] = Field(default_factory=list)
+    lastActivityAt: str | None = None
 
 
 class MessageRequest(BaseModel):

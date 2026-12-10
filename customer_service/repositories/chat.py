@@ -5,11 +5,13 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol
 
+import pymysql
+
 from app.database import db_cursor, fetch_all, fetch_one
 from app.utils import count_total, local_now, make_no, offset_limit
-
 from customer_service.domain.enums import FlowCode, FlowStatus, StepCode
 from customer_service.domain.models import FlowSnapshot
+from customer_service.errors import AppError
 
 
 @dataclass(frozen=True)
@@ -138,16 +140,19 @@ class MySqlChatRepository:
 
     def create_session(self, user_id: int) -> SessionRecord:
         now = local_now()
-        with db_cursor() as (_, cursor):
-            cursor.execute(
-                """
-                INSERT INTO cs_sessions (
-                    session_no, user_id, status_code, created_at, updated_at, last_activity_at
-                ) VALUES (%s, %s, 'active', %s, %s, %s)
-                """,
-                (make_no("CS"), user_id, now, now, now),
-            )
-            session_id = cursor.lastrowid
+        try:
+            with db_cursor() as (_, cursor):
+                cursor.execute(
+                    """
+                    INSERT INTO cs_sessions (
+                        session_no, user_id, status_code, created_at, updated_at, last_activity_at
+                    ) VALUES (%s, %s, 'active', %s, %s, %s)
+                    """,
+                    (make_no("CS"), user_id, now, now, now),
+                )
+                session_id = cursor.lastrowid
+        except pymysql.err.IntegrityError as exc:
+            raise AppError(401, "用户不存在或不可用", "UNAUTHORIZED") from exc
         row = fetch_one("SELECT * FROM cs_sessions WHERE id = %s", (session_id,))
         if row is None:
             raise RuntimeError("会话创建失败")

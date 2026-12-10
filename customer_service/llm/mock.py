@@ -3,9 +3,13 @@ from __future__ import annotations
 import re
 
 from customer_service.domain.enums import ControlAction, Intent
+
 from .base import LLMClient, LLMContext, LLMInterpretation, ReplyContext
 
-ORDER_NO_RE = re.compile(r"\b(?:ORD|TR|RR|WO)[A-Z0-9]{6,}\b", re.IGNORECASE)
+ORDER_NO_RE = re.compile(
+    r"(?<![A-Za-z0-9])(?:ORD|TR|RR|WO)[A-Z0-9]{6,}(?![A-Za-z0-9])",
+    re.IGNORECASE,
+)
 STATUS_LABELS = {
     "pending_payment": "待支付",
     "paid": "已支付",
@@ -41,7 +45,7 @@ class MockLLMClient(LLMClient):
             return LLMInterpretation(
                 intent=Intent.ORDER_STATUS_QUERY,
                 confidence=0.95,
-                slots={"orderNo": match.group(0)} if match else {},
+                slots={"orderNo": match.group(0).upper()} if match else {},
             )
         if any(word in text for word in ("你好", "谢谢", "在吗", "嗨")):
             return LLMInterpretation(intent=Intent.CHIT_CHAT, confidence=0.90)
@@ -52,10 +56,29 @@ class MockLLMClient(LLMClient):
             data = context.tool_result
             status = str(data.get("statusCode", ""))
             label = STATUS_LABELS.get(status, status)
-            return (
-                f"订单 {data.get('orderNo', '')} 当前状态为 {label}，"
-                f"应付金额 {data.get('payableAmount', '')} 元。"
-            )
+            parts = [f"订单 {data.get('orderNo', '')} 当前状态为 {label}"]
+
+            order_type = data.get("orderTypeCode")
+            if order_type:
+                parts.append(f"订单类型 {order_type}")
+
+            items = data.get("items") or []
+            if items and items[0].get("productName"):
+                parts.append(f"产品 {items[0]['productName']}")
+
+            amount = data.get("payableAmount")
+            if amount is not None:
+                try:
+                    amount_text = f"{float(amount):.2f}"
+                except (TypeError, ValueError):
+                    amount_text = str(amount)
+                parts.append(f"应付金额 {amount_text} 元")
+
+            created_at = data.get("createdAt")
+            if created_at:
+                parts.append(f"下单时间 {created_at}")
+
+            return "，".join(parts) + "。"
         if context.clarification:
             return context.clarification
         return "我可以帮你查订单、看行程、申请退款或提交工单。你想先了解哪一项？"

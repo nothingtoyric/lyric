@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from .errors import AppError
@@ -17,6 +18,16 @@ async def handle_app_error(_: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status_code,
         content={"detail": exc.detail, "errorCode": exc.error_code},
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def handle_request_validation(
+    _: Request, exc: RequestValidationError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=400,
+        content={"detail": "参数校验失败", "errorCode": "VALIDATION_ERROR"},
     )
 
 

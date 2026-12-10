@@ -53,6 +53,7 @@ def test_cancel_takes_precedence_over_active_flow():
         flow_code=FlowCode.ORDER_STATUS,
         status=FlowStatus.ACTIVE,
         step=StepCode.COLLECTING_SLOTS,
+        slots={"orderNo": "ORD0000000001"},
     )
     decision = StateMachine().decide(
         active,
@@ -66,3 +67,4 @@ def test_cancel_takes_precedence_over_active_flow():
     assert decision.action == TurnAction.CANCEL
     assert decision.flow is not None
     assert decision.flow.status == FlowStatus.CANCELLED
+    assert decision.flow.slots == {}

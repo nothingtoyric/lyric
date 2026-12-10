@@ -2,11 +2,16 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from customer_service.domain.enums import FlowStatus, StepCode, TurnAction
+from customer_service.domain.enums import FlowStatus, Intent, StepCode, TurnAction
 from customer_service.domain.models import FlowSnapshot
 from customer_service.domain.state_machine import StateMachine
 from customer_service.errors import AppError
-from customer_service.llm.base import LLMClient, LLMContext, ReplyContext
+from customer_service.llm.base import (
+    LLMClient,
+    LLMContext,
+    LLMInterpretation,
+    ReplyContext,
+)
 from customer_service.repositories.chat import ChatRepository, NewMessage
 from customer_service.schemas import (
     ChatFlowResponse,
@@ -18,6 +23,8 @@ from customer_service.schemas import (
 )
 from customer_service.tools.registry import ToolRegistry
 from customer_service.tools.travel_data import TravelDataError
+
+from .locks import SESSION_LOCKS
 
 
 def _flow_state_response(flow: FlowSnapshot | None) -> FlowStateResponse | None:
@@ -49,6 +56,12 @@ class ChatService:
     async def handle(
         self, user_id: int, session_id: int, request: MessageRequest
     ) -> ChatResponse:
+        async with SESSION_LOCKS.lock_for(session_id):
+            return await self._handle(user_id, session_id, request)
+
+    async def _handle(
+        self, user_id: int, session_id: int, request: MessageRequest
+    ) -> ChatResponse:
         text = self._extract_text(request)
 
         session = self.repository.get_session_for_user(session_id, user_id)
@@ -66,7 +79,14 @@ class ChatService:
             ),
             user_id=user_id,
         )
-        interpretation = await self.llm.interpret(context)
+        if request.messageType == "business_object":
+            interpretation = LLMInterpretation(
+                intent=Intent.ORDER_STATUS_QUERY,
+                confidence=1.0,
+                slots={"orderNo": text},
+            )
+        else:
+            interpretation = await self.llm.interpret(context)
         decision = self.state_machine.decide(active_flow, interpretation)
 
         flow = decision.flow
@@ -163,6 +183,12 @@ class ChatService:
 
         active_after = self.repository.get_active_flow(session_id)
         suspended_after = self.repository.list_suspended_flows(session_id)
+        suspended_responses: list[FlowStateResponse] = []
+        for item in suspended_after:
+            response_item = _flow_state_response(item)
+            if response_item is not None:
+                suspended_responses.append(response_item)
+
         return ChatResponse(
             messageId=saved.assistant_message_id,
             sessionId=session_id,
@@ -182,11 +208,7 @@ class ChatService:
             toolResults=tool_results,
             sessionState=SessionStateResponse(
                 activeFlow=_flow_state_response(active_after),
-                suspendedFlows=[
-                    _flow_state_response(item)
-                    for item in suspended_after
-                    if item is not None
-                ],
+                suspendedFlows=suspended_responses,
             ),
         )
 

@@ -139,3 +139,36 @@ def test_chat_service_clarifies_unknown_input():
 
     assert response.reply
     assert response.flow is None
+
+
+class SlowLLM(MockLLMClient):
+    def __init__(self):
+        super().__init__()
+        self.active = 0
+        self.max_active = 0
+
+    async def interpret(self, context):
+        self.active += 1
+        self.max_active = max(self.max_active, self.active)
+        await asyncio.sleep(0.01)
+        self.active -= 1
+        return await super().interpret(context)
+
+
+def test_chat_service_serializes_same_session_requests():
+    llm = SlowLLM()
+    service = ChatService(FakeRepository(), llm, FakeTools(), StateMachine())
+
+    async def run_two():
+        await asyncio.gather(
+            service.handle(
+                10001, 1, MessageRequest(messageType="text", content="帮我查订单")
+            ),
+            service.handle(
+                10001, 1, MessageRequest(messageType="text", content="帮我查订单")
+            ),
+        )
+
+    asyncio.run(run_two())
+
+    assert llm.max_active == 1

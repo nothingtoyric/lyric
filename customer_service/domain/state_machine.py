@@ -34,6 +34,7 @@ class StateMachine:
                 active_flow,
                 status=FlowStatus.CANCELLED,
                 step=StepCode.CANCELLED,
+                slots={},
             )
             return TurnDecision(
                 action=TurnAction.CANCEL,

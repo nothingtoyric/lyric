@@ -1,44 +1,3 @@
-import httpx
-import pytest
-
-from customer_service.dependencies import get_travel_data_client
-from customer_service.main import app
-from customer_service.tools.travel_data import TravelDataClient
-
-ORDERS = {
-    "list": [{"orderId": 7, "orderNo": "ORD0000000001", "statusCode": "paid"}],
-    "pageNo": 1,
-    "pageSize": 100,
-    "total": 1,
-}
-DETAIL = {
-    "orderId": 7,
-    "orderNo": "ORD0000000001",
-    "statusCode": "paid",
-    "payableAmount": 899.0,
-    "items": [],
-}
-
-
-def handler(request: httpx.Request) -> httpx.Response:
-    if request.url.path.endswith("/orders"):
-        return httpx.Response(200, json=ORDERS)
-    if request.url.path.endswith("/orders/7"):
-        return httpx.Response(200, json=DETAIL)
-    return httpx.Response(404, json={"detail": "not found"})
-
-
-@pytest.fixture(autouse=True)
-def mock_travel_data():
-    client = TravelDataClient(
-        "http://travel-data/api/v1",
-        transport=httpx.MockTransport(handler),
-    )
-    app.dependency_overrides[get_travel_data_client] = lambda: client
-    yield
-    app.dependency_overrides.pop(get_travel_data_client, None)
-
-
 def test_chat_api_order_status_flow(client, user_id):
     headers = {"X-User-Id": str(user_id)}
     session_id = client.post("/api/v1/chat/sessions", headers=headers).json()["sessionId"]
@@ -57,11 +16,32 @@ def test_chat_api_order_status_flow(client, user_id):
         json={"messageType": "text", "content": "ORD0000000001"},
     )
     assert second.status_code == 200
-    assert "已支付" in second.json()["reply"]
+    reply = second.json()["reply"]
+    assert "已支付" in reply
+    assert "豪华海景房" in reply
+    assert "899.00" in reply
 
     state = client.get(f"/api/v1/chat/sessions/{session_id}/state", headers=headers)
     assert state.status_code == 200
     assert state.json()["activeFlow"] is None
+
+
+def test_chat_api_business_object_order_fills_slot(client, user_id):
+    headers = {"X-User-Id": str(user_id)}
+    session_id = client.post("/api/v1/chat/sessions", headers=headers).json()["sessionId"]
+
+    response = client.post(
+        f"/api/v1/chat/sessions/{session_id}/messages",
+        headers=headers,
+        json={
+            "messageType": "business_object",
+            "objectType": "order",
+            "payload": {"orderNo": "ORD0000000001"},
+        },
+    )
+
+    assert response.status_code == 200
+    assert "已支付" in response.json()["reply"]
 
 
 def test_chat_api_requires_user_header(client):

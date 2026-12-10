@@ -11,9 +11,11 @@ from .llm.mock import MockLLMClient
 from .repositories.chat import ChatRepository, MySqlChatRepository
 from .repositories.memories import MemoryRepository, MySqlMemoryRepository
 from .repositories.models import ModelRepository, MySqlModelRepository
+from .repositories.rag import MySqlRagRepository, RagRepository
 from .repositories.tools import MySqlToolRepository, ToolRepository
 from .services.chat import ChatService
 from .services.memory import MemoryService
+from .services.rag import RagService
 from .tools.registry import ToolRegistry
 from .tools.travel_data import TravelDataClient, TravelDataError
 
@@ -53,6 +55,16 @@ def get_tool_repository() -> ToolRepository:
     return MySqlToolRepository()
 
 
+def get_rag_repository() -> RagRepository:
+    return MySqlRagRepository()
+
+
+def get_rag_service(
+    repository: Annotated[RagRepository, Depends(get_rag_repository)],
+) -> RagService:
+    return RagService(repository)
+
+
 def get_memory_repository() -> MemoryRepository:
     return MySqlMemoryRepository()
 
@@ -69,6 +81,7 @@ def get_chat_service(
     models: Annotated[ModelRepository, Depends(get_model_repository)],
     memories: Annotated[MemoryService, Depends(get_memory_service)],
     tool_repository: Annotated[ToolRepository, Depends(get_tool_repository)],
+    rag: Annotated[RagService, Depends(get_rag_service)],
 ) -> ChatService:
     config = get_config()
     if not config.llm_mock:
@@ -84,4 +97,5 @@ def get_chat_service(
         StateMachine(),
         models=models,
         memories=memories,
+        rag=rag,
     )

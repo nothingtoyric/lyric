@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from app.utils import format_datetime
-from customer_service.domain.assistant import MemoryRecord
+from customer_service.domain.assistant import MemoryRecord, RagHit
 from customer_service.domain.enums import FlowStatus, Intent, StepCode, TurnAction
 from customer_service.domain.models import FlowSnapshot
 from customer_service.domain.state_machine import StateMachine
@@ -22,11 +22,13 @@ from customer_service.schemas import (
     FlowStateResponse,
     MemoryResponse,
     MessageRequest,
+    RagSourceResponse,
     SessionStateResponse,
     ToolResultResponse,
 )
 from customer_service.services.context import build_short_term
 from customer_service.services.memory import MemoryService
+from customer_service.services.rag import RagService
 from customer_service.tools.registry import ToolRegistry
 from customer_service.tools.travel_data import TravelDataError
 
@@ -60,6 +62,17 @@ def _memory_response(record: MemoryRecord) -> MemoryResponse:
     )
 
 
+def _rag_response(hit: RagHit) -> RagSourceResponse:
+    return RagSourceResponse(
+        sourceType=hit.source_type,
+        sourceId=hit.source_id,
+        title=hit.title,
+        category=hit.category,
+        content=hit.content,
+        score=hit.score,
+    )
+
+
 class ChatService:
     def __init__(
         self,
@@ -69,6 +82,7 @@ class ChatService:
         state_machine: StateMachine | None = None,
         models: ModelRepository | None = None,
         memories: MemoryService | None = None,
+        rag: RagService | None = None,
     ):
         self.repository = repository
         self.llm = llm
@@ -76,6 +90,7 @@ class ChatService:
         self.state_machine = state_machine or StateMachine()
         self.models = models
         self.memories = memories
+        self.rag = rag
 
     async def handle(
         self, user_id: int, session_id: int, request: MessageRequest
@@ -172,6 +187,36 @@ class ChatService:
                 create_flow=False,
                 tool_results=[],
                 memories_used=memories_for_turn,
+            )
+
+        if active_flow is None and interpretation.intent in {
+            Intent.FAQ_QUERY,
+            Intent.KNOWLEDGE_QUERY,
+        }:
+            rag_hits = self.rag.search(text) if self.rag is not None else []
+            reply = await self.llm.generate_reply(
+                ReplyContext(
+                    user_message=text,
+                    intent=interpretation.intent,
+                    flow_code=None,
+                    slots={},
+                    model_code=session.model_code,
+                    memories=tuple(memories_for_turn),
+                    rag_hits=tuple(rag_hits),
+                )
+            )
+            return self._finish_turn(
+                session=session,
+                session_id=session_id,
+                request=request,
+                text=text,
+                interpretation=interpretation,
+                reply=reply,
+                flow=None,
+                create_flow=False,
+                tool_results=[],
+                memories_used=memories_for_turn,
+                rag_results=rag_hits,
             )
 
         decision = self.state_machine.decide(active_flow, interpretation)
@@ -280,6 +325,7 @@ class ChatService:
         create_flow: bool,
         tool_results: list[ToolResultResponse],
         memories_used: list[MemoryRecord],
+        rag_results: list[RagHit] | None = None,
     ) -> ChatResponse:
         user_message = NewMessage(
             role="user",
@@ -333,6 +379,9 @@ class ChatService:
             ),
             toolResults=tool_results,
             memoriesUsed=[_memory_response(record) for record in memories_used],
+            ragResults=[
+                _rag_response(hit) for hit in (rag_results or [])
+            ],
             sessionState=SessionStateResponse(
                 activeFlow=_flow_state_response(active_after),
                 suspendedFlows=suspended_responses,

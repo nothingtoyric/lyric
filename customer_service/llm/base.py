@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from customer_service.domain.assistant import MemoryRecord
+from customer_service.domain.assistant import MemoryRecord, RagHit
 from customer_service.domain.enums import ControlAction, FlowCode, Intent
 from customer_service.domain.models import FlowSnapshot
 
@@ -38,6 +38,7 @@ class ReplyContext:
     clarification: str | None = None
     model_code: str | None = None
     memories: tuple[MemoryRecord, ...] = ()
+    rag_hits: tuple[RagHit, ...] = ()
 
 
 class LLMClient(Protocol):

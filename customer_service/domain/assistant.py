@@ -49,3 +49,13 @@ class ToolDefinition:
     endpoint: str | None
     timeout_ms: int
     status_code: str
+
+
+@dataclass(frozen=True)
+class RagHit:
+    source_type: str
+    source_id: int
+    title: str
+    category: str
+    content: str
+    score: float

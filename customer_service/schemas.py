@@ -133,6 +133,20 @@ class MemoryListResponse(BaseModel):
     total: int = 0
 
 
+class RagSourceResponse(BaseModel):
+    sourceType: str
+    sourceId: int
+    title: str
+    category: str
+    content: str
+    score: float
+
+
+class RagSearchResponse(BaseModel):
+    query: str
+    hits: List[RagSourceResponse] = Field(default_factory=list)
+
+
 class ChatResponse(BaseModel):
     messageId: int
     sessionId: int
@@ -143,4 +157,5 @@ class ChatResponse(BaseModel):
     flow: ChatFlowResponse | None = None
     toolResults: list[ToolResultResponse] = Field(default_factory=list)
     memoriesUsed: list[MemoryResponse] = Field(default_factory=list)
+    ragResults: list[RagSourceResponse] = Field(default_factory=list)
     sessionState: SessionStateResponse

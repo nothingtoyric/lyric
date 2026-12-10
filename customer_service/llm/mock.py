@@ -49,6 +49,20 @@ class MockLLMClient(LLMClient):
             )
         if any(word in text for word in ("你好", "谢谢", "在吗", "嗨")):
             return LLMInterpretation(intent=Intent.CHIT_CHAT, confidence=0.90)
+        if any(
+            word in text
+            for word in (
+                "政策",
+                "规则",
+                "退改",
+                "入住",
+                "发票",
+                "行李",
+                "积分",
+                "保修",
+            )
+        ):
+            return LLMInterpretation(intent=Intent.FAQ_QUERY, confidence=0.90)
         if any(word in text for word in ("推荐", "酒店", "产品")):
             return LLMInterpretation(intent=Intent.PRODUCT_INQUIRY, confidence=0.85)
         return LLMInterpretation(intent=Intent.UNKNOWN, confidence=0.30)
@@ -83,6 +97,17 @@ class MockLLMClient(LLMClient):
             return "，".join(parts) + "。"
         if context.clarification:
             return context.clarification
+        if context.rag_hits:
+            sources = "\n".join(
+                f"[{index + 1}] {hit.title}（{hit.category}）：{hit.content}"
+                for index, hit in enumerate(context.rag_hits)
+            )
+            return (
+                f"为你查到以下信息：\n{sources}\n\n"
+                f"来源：{context.rag_hits[0].title}（{context.rag_hits[0].category}）"
+            )
+        if context.intent in {Intent.FAQ_QUERY, Intent.KNOWLEDGE_QUERY}:
+            return "我暂时没有找到可靠的政策信息，可以提交工单让客服进一步处理。"
         if context.memories and any(
             word in context.user_message for word in ("推荐", "酒店", "行程", "偏好")
         ):

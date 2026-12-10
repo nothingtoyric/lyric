@@ -106,6 +106,8 @@ class ChatFlowResponse(BaseModel):
 class ToolResultResponse(BaseModel):
     tool: str
     status: str
+    arguments: dict[str, Any] | None = None
+    result: dict[str, Any] | None = None
 
 
 class MemoryCreateRequest(BaseModel):

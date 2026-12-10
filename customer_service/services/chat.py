@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import asyncio
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import replace
+from typing import Any
 
 from app.utils import format_datetime
 from customer_service.domain.assistant import MemoryRecord, RagHit
@@ -97,6 +100,81 @@ class ChatService:
     ) -> ChatResponse:
         async with SESSION_LOCKS.lock_for(session_id):
             return await self._handle(user_id, session_id, request)
+
+    async def handle_stream(
+        self,
+        user_id: int,
+        session_id: int,
+        request: MessageRequest,
+        disconnect: Callable[[], Awaitable[bool]] | None = None,
+    ) -> AsyncIterator[dict[str, Any]]:
+        async with SESSION_LOCKS.lock_for(session_id):
+            response = await self._handle(user_id, session_id, request)
+
+            yield {
+                "event": "session",
+                "data": {
+                    "sessionId": response.sessionId,
+                    "modelCode": response.modelCode,
+                },
+            }
+            yield {
+                "event": "intent",
+                "data": {
+                    "intent": response.intent,
+                    "confidence": response.confidence,
+                },
+            }
+            if response.flow is not None:
+                yield {"event": "flow", "data": response.flow.model_dump()}
+
+            for tool in response.toolResults:
+                yield {
+                    "event": "tool_call",
+                    "data": {
+                        "tool": tool.tool,
+                        "arguments": tool.arguments or {},
+                    },
+                }
+                yield {
+                    "event": "tool_result",
+                    "data": {
+                        "tool": tool.tool,
+                        "status": tool.status,
+                        "result": tool.result,
+                    },
+                }
+
+            if any(tool.status == "failure" for tool in response.toolResults):
+                yield {
+                    "event": "error",
+                    "data": {
+                        "errorCode": "TOOL_ERROR",
+                        "detail": response.reply,
+                    },
+                }
+                return
+
+            for chunk in self._chunks(response.reply):
+                if disconnect is not None and await disconnect():
+                    return
+                yield {"event": "delta", "data": {"text": chunk}}
+                await asyncio.sleep(0)
+
+            yield {
+                "event": "done",
+                "data": {
+                    "messageId": response.messageId,
+                    "reply": response.reply,
+                    "sessionState": response.sessionState.model_dump(),
+                },
+            }
+
+    @staticmethod
+    def _chunks(text: str, size: int = 8) -> list[str]:
+        if not text:
+            return []
+        return [text[index : index + size] for index in range(0, len(text), size)]
 
     async def _handle(
         self, user_id: int, session_id: int, request: MessageRequest
@@ -230,6 +308,7 @@ class ChatService:
         if decision.action == TurnAction.EXECUTE:
             if flow is None:
                 raise AppError(400, "缺少可执行的流程", "INVALID_STATE")
+            tool_arguments = dict(flow.slots)
             try:
                 result = await self.tools.execute(
                     decision.tool_name or "", user_id=user_id, slots=flow.slots
@@ -238,7 +317,9 @@ class ChatService:
                 reply, flow = self._tool_error_reply(exc, flow)
                 tool_results = [
                     ToolResultResponse(
-                        tool=decision.tool_name or "", status="failure"
+                        tool=decision.tool_name or "",
+                        status="failure",
+                        arguments=tool_arguments,
                     )
                 ]
             else:
@@ -260,7 +341,10 @@ class ChatService:
                 )
                 tool_results = [
                     ToolResultResponse(
-                        tool=decision.tool_name or "", status="success"
+                        tool=decision.tool_name or "",
+                        status="success",
+                        arguments=tool_arguments,
+                        result=result,
                     )
                 ]
         elif decision.action in {

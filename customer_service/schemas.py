@@ -95,6 +95,31 @@ class ToolResultResponse(BaseModel):
     status: str
 
 
+class MemoryCreateRequest(BaseModel):
+    memoryType: str = "preference"
+    memoryKey: str
+    memoryValue: str
+    sourceSessionId: int | None = None
+    confidence: float = 1.0
+
+
+class MemoryResponse(BaseModel):
+    memoryId: int
+    memoryType: str
+    memoryKey: str
+    memoryValue: str
+    sourceSessionId: int | None = None
+    confidence: float
+    statusCode: str
+    createdAt: str
+    updatedAt: str
+
+
+class MemoryListResponse(BaseModel):
+    list: List[MemoryResponse] = Field(default_factory=list)
+    total: int = 0
+
+
 class ChatResponse(BaseModel):
     messageId: int
     sessionId: int
@@ -104,4 +129,5 @@ class ChatResponse(BaseModel):
     confidence: float
     flow: ChatFlowResponse | None = None
     toolResults: list[ToolResultResponse] = Field(default_factory=list)
+    memoriesUsed: list[MemoryResponse] = Field(default_factory=list)
     sessionState: SessionStateResponse

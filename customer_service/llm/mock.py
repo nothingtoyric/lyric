@@ -49,6 +49,8 @@ class MockLLMClient(LLMClient):
             )
         if any(word in text for word in ("你好", "谢谢", "在吗", "嗨")):
             return LLMInterpretation(intent=Intent.CHIT_CHAT, confidence=0.90)
+        if any(word in text for word in ("推荐", "酒店", "产品")):
+            return LLMInterpretation(intent=Intent.PRODUCT_INQUIRY, confidence=0.85)
         return LLMInterpretation(intent=Intent.UNKNOWN, confidence=0.30)
 
     async def generate_reply(self, context: ReplyContext) -> str:

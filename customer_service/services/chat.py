@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from app.utils import format_datetime
+from customer_service.domain.assistant import MemoryRecord
 from customer_service.domain.enums import FlowStatus, Intent, StepCode, TurnAction
 from customer_service.domain.models import FlowSnapshot
 from customer_service.domain.state_machine import StateMachine
@@ -18,10 +20,13 @@ from customer_service.schemas import (
     ChatFlowResponse,
     ChatResponse,
     FlowStateResponse,
+    MemoryResponse,
     MessageRequest,
     SessionStateResponse,
     ToolResultResponse,
 )
+from customer_service.services.context import build_short_term
+from customer_service.services.memory import MemoryService
 from customer_service.tools.registry import ToolRegistry
 from customer_service.tools.travel_data import TravelDataError
 
@@ -41,6 +46,20 @@ def _flow_state_response(flow: FlowSnapshot | None) -> FlowStateResponse | None:
     )
 
 
+def _memory_response(record: MemoryRecord) -> MemoryResponse:
+    return MemoryResponse(
+        memoryId=record.id,
+        memoryType=record.memory_type,
+        memoryKey=record.memory_key,
+        memoryValue=record.memory_value,
+        sourceSessionId=record.source_session_id,
+        confidence=record.confidence,
+        statusCode=record.status_code,
+        createdAt=format_datetime(record.created_at) or "",
+        updatedAt=format_datetime(record.updated_at) or "",
+    )
+
+
 class ChatService:
     def __init__(
         self,
@@ -49,12 +68,14 @@ class ChatService:
         tools: ToolRegistry,
         state_machine: StateMachine | None = None,
         models: ModelRepository | None = None,
+        memories: MemoryService | None = None,
     ):
         self.repository = repository
         self.llm = llm
         self.tools = tools
         self.state_machine = state_machine or StateMachine()
         self.models = models
+        self.memories = memories
 
     async def handle(
         self, user_id: int, session_id: int, request: MessageRequest
@@ -73,16 +94,52 @@ class ChatService:
         self._ensure_model_active(session)
 
         active_flow = self.repository.get_active_flow(session_id)
-        recent_messages, _ = self.repository.list_messages(session_id, 1, 20)
+        short_term = build_short_term(self.repository, session_id)
+        memories_for_turn = (
+            self.memories.relevant(user_id, text) if self.memories is not None else []
+        )
+
+        explicit = (
+            self.memories.extract_explicit(text) if self.memories is not None else None
+        )
+        if explicit is not None and self.memories is not None:
+            record = self.memories.upsert(
+                user_id,
+                explicit.memory_type,
+                explicit.memory_key,
+                explicit.memory_value,
+                source_session_id=session_id,
+                confidence=explicit.confidence,
+            )
+            interpretation = LLMInterpretation(
+                intent=Intent.LONG_MEMORY_WRITE,
+                confidence=explicit.confidence,
+            )
+            reply = (
+                f"好的，我记住了：{explicit.memory_value}。"
+                "后续对话会自动参考这条长期记忆。"
+            )
+            return self._finish_turn(
+                session=session,
+                session_id=session_id,
+                request=request,
+                text=text,
+                interpretation=interpretation,
+                reply=reply,
+                flow=active_flow,
+                create_flow=False,
+                tool_results=[],
+                memories_used=[record],
+            )
+
         context = LLMContext(
             message=text,
             active_flow=active_flow,
-            recent_messages=tuple(
-                {"role": message.role, "content": message.content}
-                for message in recent_messages
-            ),
+            recent_messages=short_term.recent_messages,
             user_id=user_id,
             model_code=session.model_code,
+            memories=tuple(memories_for_turn),
+            summary=short_term.summary,
         )
         if request.messageType == "business_object":
             interpretation = LLMInterpretation(
@@ -92,6 +149,31 @@ class ChatService:
             )
         else:
             interpretation = await self.llm.interpret(context)
+
+        if active_flow is None and interpretation.intent == Intent.PRODUCT_INQUIRY:
+            reply = await self.llm.generate_reply(
+                ReplyContext(
+                    user_message=text,
+                    intent=interpretation.intent,
+                    flow_code=None,
+                    slots={},
+                    model_code=session.model_code,
+                    memories=tuple(memories_for_turn),
+                )
+            )
+            return self._finish_turn(
+                session=session,
+                session_id=session_id,
+                request=request,
+                text=text,
+                interpretation=interpretation,
+                reply=reply,
+                flow=None,
+                create_flow=False,
+                tool_results=[],
+                memories_used=memories_for_turn,
+            )
+
         decision = self.state_machine.decide(active_flow, interpretation)
 
         flow = decision.flow
@@ -123,6 +205,7 @@ class ChatService:
                         slots=flow.slots,
                         tool_result=result,
                         model_code=session.model_code,
+                        memories=tuple(memories_for_turn),
                     )
                 )
                 flow = replace(
@@ -147,7 +230,11 @@ class ChatService:
             )
         elif decision.action == TurnAction.CANCEL:
             reply = decision.prompt or "已取消当前任务。"
-        elif decision.action in {TurnAction.CHITCHAT, TurnAction.RESUME, TurnAction.SUSPEND}:
+        elif decision.action in {
+            TurnAction.CHITCHAT,
+            TurnAction.RESUME,
+            TurnAction.SUSPEND,
+        }:
             reply = await self.llm.generate_reply(
                 ReplyContext(
                     user_message=text,
@@ -156,13 +243,44 @@ class ChatService:
                     slots=flow.slots if flow else {},
                     clarification=decision.prompt or interpretation.clarification,
                     model_code=session.model_code,
+                    memories=tuple(memories_for_turn),
                 )
             )
-            if decision.action in {TurnAction.RESUME, TurnAction.SUSPEND} and decision.prompt:
+            if (
+                decision.action in {TurnAction.RESUME, TurnAction.SUSPEND}
+                and decision.prompt
+            ):
                 reply = decision.prompt
         else:
             reply = decision.prompt or "请补充必要信息。"
 
+        return self._finish_turn(
+            session=session,
+            session_id=session_id,
+            request=request,
+            text=text,
+            interpretation=interpretation,
+            reply=reply,
+            flow=flow,
+            create_flow=create_flow,
+            tool_results=tool_results,
+            memories_used=memories_for_turn,
+        )
+
+    def _finish_turn(
+        self,
+        *,
+        session: SessionRecord,
+        session_id: int,
+        request: MessageRequest,
+        text: str,
+        interpretation: LLMInterpretation,
+        reply: str,
+        flow: FlowSnapshot | None,
+        create_flow: bool,
+        tool_results: list[ToolResultResponse],
+        memories_used: list[MemoryRecord],
+    ) -> ChatResponse:
         user_message = NewMessage(
             role="user",
             message_type=request.messageType,
@@ -214,6 +332,7 @@ class ChatService:
                 else None
             ),
             toolResults=tool_results,
+            memoriesUsed=[_memory_response(record) for record in memories_used],
             sessionState=SessionStateResponse(
                 activeFlow=_flow_state_response(active_after),
                 suspendedFlows=suspended_responses,

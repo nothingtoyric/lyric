@@ -13,6 +13,7 @@ class Intent(StrEnum):
     FAQ_QUERY = "faq_query"
     KNOWLEDGE_QUERY = "knowledge_query"
     CHIT_CHAT = "chit_chat"
+    LONG_MEMORY_WRITE = "long_memory_write"
     FLOW_CANCEL = "flow_cancel"
     FLOW_RESUME = "flow_resume"
     UNKNOWN = "unknown"

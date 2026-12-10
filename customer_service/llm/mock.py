@@ -81,4 +81,12 @@ class MockLLMClient(LLMClient):
             return "，".join(parts) + "。"
         if context.clarification:
             return context.clarification
+        if context.memories and any(
+            word in context.user_message for word in ("推荐", "酒店", "行程", "偏好")
+        ):
+            preferences = "；".join(
+                f"{memory.memory_key}={memory.memory_value}"
+                for memory in context.memories
+            )
+            return f"根据你的长期偏好（{preferences}），为你推荐合适的酒店产品。"
         return "我可以帮你查订单、看行程、申请退款或提交工单。你想先了解哪一项？"

@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from customer_service.domain.assistant import MemoryRecord
 from customer_service.domain.enums import ControlAction, FlowCode, Intent
 from customer_service.domain.models import FlowSnapshot
 
@@ -23,6 +24,8 @@ class LLMContext:
     recent_messages: tuple[dict[str, Any], ...] = ()
     user_id: int | None = None
     model_code: str | None = None
+    memories: tuple[MemoryRecord, ...] = ()
+    summary: str | None = None
 
 
 @dataclass(frozen=True)
@@ -34,6 +37,7 @@ class ReplyContext:
     tool_result: dict[str, Any] | None = None
     clarification: str | None = None
     model_code: str | None = None
+    memories: tuple[MemoryRecord, ...] = ()
 
 
 class LLMClient(Protocol):

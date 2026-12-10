@@ -6,6 +6,13 @@ from customer_service.domain.enums import ControlAction, Intent
 from .base import LLMClient, LLMContext, LLMInterpretation, ReplyContext
 
 ORDER_NO_RE = re.compile(r"\b(?:ORD|TR|RR|WO)[A-Z0-9]{6,}\b", re.IGNORECASE)
+STATUS_LABELS = {
+    "pending_payment": "待支付",
+    "paid": "已支付",
+    "cancelled": "已取消",
+    "in_progress": "进行中",
+    "finished": "已完成",
+}
 
 
 class MockLLMClient(LLMClient):
@@ -43,8 +50,10 @@ class MockLLMClient(LLMClient):
     async def generate_reply(self, context: ReplyContext) -> str:
         if context.tool_result:
             data = context.tool_result
+            status = str(data.get("statusCode", ""))
+            label = STATUS_LABELS.get(status, status)
             return (
-                f"订单 {data.get('orderNo', '')} 当前状态为 {data.get('statusCode', '')}，"
+                f"订单 {data.get('orderNo', '')} 当前状态为 {label}，"
                 f"应付金额 {data.get('payableAmount', '')} 元。"
             )
         if context.clarification:

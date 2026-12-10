@@ -38,6 +38,24 @@ class MessageRecord:
     created_at: datetime
 
 
+@dataclass(frozen=True)
+class NewMessage:
+    role: str
+    message_type: str
+    content: str | None = None
+    payload: dict[str, Any] | None = None
+    intent_code: str | None = None
+    confidence: float | None = None
+    flow_code: str | None = None
+
+
+@dataclass(frozen=True)
+class SavedTurn:
+    user_message_id: int
+    assistant_message_id: int
+    flow_state_id: int | None
+
+
 class ChatRepository(Protocol):
     def create_session(self, user_id: int) -> SessionRecord: ...
 
@@ -56,6 +74,16 @@ class ChatRepository(Protocol):
     def get_active_flow(self, session_id: int) -> FlowSnapshot | None: ...
 
     def list_suspended_flows(self, session_id: int) -> list[FlowSnapshot]: ...
+
+    def save_turn(
+        self,
+        *,
+        session_id: int,
+        user_message: NewMessage,
+        assistant_message: NewMessage,
+        flow: FlowSnapshot | None,
+        create_flow: bool,
+    ) -> SavedTurn: ...
 
 
 def _loads_json(value: Any) -> Any:
@@ -194,3 +222,109 @@ class MySqlChatRepository:
             (session_id,),
         )
         return [self._flow_from_row(row) for row in rows]
+
+    def save_turn(
+        self,
+        *,
+        session_id: int,
+        user_message: NewMessage,
+        assistant_message: NewMessage,
+        flow: FlowSnapshot | None,
+        create_flow: bool,
+    ) -> SavedTurn:
+        now = local_now()
+        with db_cursor() as (_, cursor):
+            flow_state_id: int | None = None
+            if flow is not None:
+                slots_json = json.dumps(flow.slots, ensure_ascii=False)
+                if create_flow or flow.flow_state_id is None:
+                    cursor.execute(
+                        """
+                        INSERT INTO cs_flow_states (
+                            session_id, flow_code, status_code, step_code, slots,
+                            stack_order, created_at, updated_at
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        """,
+                        (
+                            session_id,
+                            flow.flow_code.value,
+                            flow.status.value,
+                            flow.step.value,
+                            slots_json,
+                            flow.stack_order,
+                            now,
+                            now,
+                        ),
+                    )
+                    flow_state_id = int(cursor.lastrowid)
+                else:
+                    flow_state_id = int(flow.flow_state_id)
+                    cursor.execute(
+                        """
+                        UPDATE cs_flow_states
+                        SET status_code = %s, step_code = %s, slots = %s,
+                            stack_order = %s, updated_at = %s
+                        WHERE id = %s AND session_id = %s
+                        """,
+                        (
+                            flow.status.value,
+                            flow.step.value,
+                            slots_json,
+                            flow.stack_order,
+                            now,
+                            flow_state_id,
+                            session_id,
+                        ),
+                    )
+
+            user_message_id = self._insert_message(
+                cursor, session_id, flow_state_id, user_message, now
+            )
+            assistant_message_id = self._insert_message(
+                cursor, session_id, flow_state_id, assistant_message, now
+            )
+            cursor.execute(
+                "UPDATE cs_sessions SET last_activity_at = %s, updated_at = %s WHERE id = %s",
+                (now, now, session_id),
+            )
+
+        return SavedTurn(
+            user_message_id=user_message_id,
+            assistant_message_id=assistant_message_id,
+            flow_state_id=flow_state_id,
+        )
+
+    @staticmethod
+    def _insert_message(
+        cursor,
+        session_id: int,
+        flow_state_id: int | None,
+        message: NewMessage,
+        now: datetime,
+    ) -> int:
+        payload = (
+            json.dumps(message.payload, ensure_ascii=False)
+            if message.payload is not None
+            else None
+        )
+        cursor.execute(
+            """
+            INSERT INTO cs_messages (
+                session_id, flow_state_id, role, message_type, content, payload,
+                intent_code, confidence, flow_code, created_at
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                session_id,
+                flow_state_id,
+                message.role,
+                message.message_type,
+                message.content,
+                payload,
+                message.intent_code,
+                message.confidence,
+                message.flow_code,
+                now,
+            ),
+        )
+        return int(cursor.lastrowid)

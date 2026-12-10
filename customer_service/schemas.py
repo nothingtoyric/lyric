@@ -55,3 +55,33 @@ class FlowStateResponse(BaseModel):
 class SessionStateResponse(BaseModel):
     activeFlow: FlowStateResponse | None = None
     suspendedFlows: list[FlowStateResponse] = Field(default_factory=list)
+
+
+class MessageRequest(BaseModel):
+    messageType: str = "text"
+    content: str | None = None
+    objectType: str | None = None
+    payload: dict[str, Any] | None = None
+
+
+class ChatFlowResponse(BaseModel):
+    flowStateId: int | None = None
+    flowCode: str
+    status: str
+    slots: dict[str, Any] = Field(default_factory=dict)
+
+
+class ToolResultResponse(BaseModel):
+    tool: str
+    status: str
+
+
+class ChatResponse(BaseModel):
+    messageId: int
+    sessionId: int
+    reply: str
+    intent: str
+    confidence: float
+    flow: ChatFlowResponse | None = None
+    toolResults: list[ToolResultResponse] = Field(default_factory=list)
+    sessionState: SessionStateResponse

@@ -1,0 +1,249 @@
+from __future__ import annotations
+
+from dataclasses import replace
+
+from customer_service.domain.enums import FlowStatus, StepCode, TurnAction
+from customer_service.domain.models import FlowSnapshot
+from customer_service.domain.state_machine import StateMachine
+from customer_service.errors import AppError
+from customer_service.llm.base import LLMClient, LLMContext, ReplyContext
+from customer_service.repositories.chat import ChatRepository, NewMessage
+from customer_service.schemas import (
+    ChatFlowResponse,
+    ChatResponse,
+    FlowStateResponse,
+    MessageRequest,
+    SessionStateResponse,
+    ToolResultResponse,
+)
+from customer_service.tools.registry import ToolRegistry
+from customer_service.tools.travel_data import TravelDataError
+
+
+def _flow_state_response(flow: FlowSnapshot | None) -> FlowStateResponse | None:
+    if flow is None:
+        return None
+    return FlowStateResponse(
+        flowStateId=flow.flow_state_id or 0,
+        flowCode=flow.flow_code.value,
+        statusCode=flow.status.value,
+        stepCode=flow.step.value,
+        slots=flow.slots,
+        stackOrder=flow.stack_order,
+    )
+
+
+class ChatService:
+    def __init__(
+        self,
+        repository: ChatRepository,
+        llm: LLMClient,
+        tools: ToolRegistry,
+        state_machine: StateMachine | None = None,
+    ):
+        self.repository = repository
+        self.llm = llm
+        self.tools = tools
+        self.state_machine = state_machine or StateMachine()
+
+    async def handle(
+        self, user_id: int, session_id: int, request: MessageRequest
+    ) -> ChatResponse:
+        text = self._extract_text(request)
+
+        session = self.repository.get_session_for_user(session_id, user_id)
+        if session is None:
+            raise AppError(404, "会话不存在", "NOT_FOUND")
+
+        active_flow = self.repository.get_active_flow(session_id)
+        recent_messages, _ = self.repository.list_messages(session_id, 1, 20)
+        context = LLMContext(
+            message=text,
+            active_flow=active_flow,
+            recent_messages=tuple(
+                {"role": message.role, "content": message.content}
+                for message in recent_messages
+            ),
+            user_id=user_id,
+        )
+        interpretation = await self.llm.interpret(context)
+        decision = self.state_machine.decide(active_flow, interpretation)
+
+        flow = decision.flow
+        create_flow = flow is not None and (
+            active_flow is None or flow.flow_state_id is None
+        )
+        tool_results: list[ToolResultResponse] = []
+
+        if decision.action == TurnAction.EXECUTE:
+            if flow is None:
+                raise AppError(400, "缺少可执行的流程", "INVALID_STATE")
+            try:
+                result = await self.tools.execute(
+                    decision.tool_name or "", user_id=user_id, slots=flow.slots
+                )
+            except TravelDataError as exc:
+                reply, flow = self._tool_error_reply(exc, flow)
+                tool_results = [
+                    ToolResultResponse(
+                        tool=decision.tool_name or "", status="failure"
+                    )
+                ]
+            else:
+                reply = await self.llm.generate_reply(
+                    ReplyContext(
+                        user_message=text,
+                        intent=interpretation.intent,
+                        flow_code=flow.flow_code,
+                        slots=flow.slots,
+                        tool_result=result,
+                    )
+                )
+                flow = replace(
+                    flow,
+                    status=FlowStatus.COMPLETED,
+                    step=StepCode.COMPLETED,
+                )
+                tool_results = [
+                    ToolResultResponse(
+                        tool=decision.tool_name or "", status="success"
+                    )
+                ]
+        elif decision.action in {
+            TurnAction.ASK,
+            TurnAction.CONFIRM,
+            TurnAction.CLARIFY,
+        }:
+            reply = (
+                decision.prompt
+                or interpretation.clarification
+                or "请补充必要信息。"
+            )
+        elif decision.action == TurnAction.CANCEL:
+            reply = decision.prompt or "已取消当前任务。"
+        elif decision.action in {TurnAction.CHITCHAT, TurnAction.RESUME, TurnAction.SUSPEND}:
+            reply = await self.llm.generate_reply(
+                ReplyContext(
+                    user_message=text,
+                    intent=interpretation.intent,
+                    flow_code=flow.flow_code if flow else None,
+                    slots=flow.slots if flow else {},
+                    clarification=decision.prompt or interpretation.clarification,
+                )
+            )
+            if decision.action in {TurnAction.RESUME, TurnAction.SUSPEND} and decision.prompt:
+                reply = decision.prompt
+        else:
+            reply = decision.prompt or "请补充必要信息。"
+
+        user_message = NewMessage(
+            role="user",
+            message_type=request.messageType,
+            content=text,
+            payload=request.payload,
+            intent_code=interpretation.intent.value,
+            confidence=interpretation.confidence,
+            flow_code=flow.flow_code.value if flow else None,
+        )
+        assistant_message = NewMessage(
+            role="assistant",
+            message_type="text",
+            content=reply,
+            intent_code=interpretation.intent.value,
+            confidence=interpretation.confidence,
+            flow_code=flow.flow_code.value if flow else None,
+        )
+        saved = self.repository.save_turn(
+            session_id=session_id,
+            user_message=user_message,
+            assistant_message=assistant_message,
+            flow=flow,
+            create_flow=create_flow,
+        )
+
+        active_after = self.repository.get_active_flow(session_id)
+        suspended_after = self.repository.list_suspended_flows(session_id)
+        return ChatResponse(
+            messageId=saved.assistant_message_id,
+            sessionId=session_id,
+            reply=reply,
+            intent=interpretation.intent.value,
+            confidence=interpretation.confidence,
+            flow=(
+                ChatFlowResponse(
+                    flowStateId=saved.flow_state_id,
+                    flowCode=flow.flow_code.value,
+                    status=flow.status.value,
+                    slots=flow.slots,
+                )
+                if flow is not None
+                else None
+            ),
+            toolResults=tool_results,
+            sessionState=SessionStateResponse(
+                activeFlow=_flow_state_response(active_after),
+                suspendedFlows=[
+                    _flow_state_response(item)
+                    for item in suspended_after
+                    if item is not None
+                ],
+            ),
+        )
+
+    @staticmethod
+    def _extract_text(request: MessageRequest) -> str:
+        if request.messageType == "text":
+            text = (request.content or "").strip()
+            if not text:
+                raise AppError(400, "消息内容不能为空", "VALIDATION_ERROR")
+        elif request.messageType == "business_object":
+            if request.objectType != "order":
+                raise AppError(
+                    400, "当前阶段仅支持 order 业务对象", "VALIDATION_ERROR"
+                )
+            order_no = (request.payload or {}).get("orderNo")
+            if order_no is None or not str(order_no).strip():
+                raise AppError(
+                    400, "订单业务对象缺少 orderNo", "VALIDATION_ERROR"
+                )
+            text = str(order_no).strip()
+        else:
+            raise AppError(400, "messageType 不合法", "VALIDATION_ERROR")
+
+        if len(text) > 2000:
+            raise AppError(400, "消息内容过长", "VALIDATION_ERROR")
+        return text
+
+    @staticmethod
+    def _tool_error_reply(
+        exc: TravelDataError, flow: FlowSnapshot
+    ) -> tuple[str, FlowSnapshot]:
+        if exc.code == "NOT_FOUND":
+            slots = dict(flow.slots)
+            slots["orderNo"] = None
+            return (
+                "未找到该订单，请核对订单号后重试。",
+                replace(
+                    flow,
+                    slots=slots,
+                    status=FlowStatus.ACTIVE,
+                    step=StepCode.COLLECTING_SLOTS,
+                ),
+            )
+        if exc.code == "TRAVEL_DATA_UNAVAILABLE":
+            return (
+                "查询服务暂时不可用，请稍后重试。",
+                replace(
+                    flow,
+                    status=FlowStatus.ACTIVE,
+                    step=StepCode.INTERRUPTED,
+                ),
+            )
+        return (
+            "查询订单时出现问题，请稍后重试。",
+            replace(
+                flow,
+                status=FlowStatus.ACTIVE,
+                step=StepCode.INTERRUPTED,
+            ),
+        )

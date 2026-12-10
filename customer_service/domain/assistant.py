@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -36,3 +37,15 @@ class MemoryCandidate:
     memory_key: str
     memory_value: str
     confidence: float = 1.0
+
+
+@dataclass(frozen=True)
+class ToolDefinition:
+    tool_code: str
+    tool_name: str
+    description: str
+    input_schema: dict[str, Any]
+    handler_type: str
+    endpoint: str | None
+    timeout_ms: int
+    status_code: str

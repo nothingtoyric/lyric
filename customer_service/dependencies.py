@@ -11,6 +11,7 @@ from .llm.mock import MockLLMClient
 from .repositories.chat import ChatRepository, MySqlChatRepository
 from .repositories.memories import MemoryRepository, MySqlMemoryRepository
 from .repositories.models import ModelRepository, MySqlModelRepository
+from .repositories.tools import MySqlToolRepository, ToolRepository
 from .services.chat import ChatService
 from .services.memory import MemoryService
 from .tools.registry import ToolRegistry
@@ -48,6 +49,10 @@ def get_model_repository() -> ModelRepository:
     return MySqlModelRepository()
 
 
+def get_tool_repository() -> ToolRepository:
+    return MySqlToolRepository()
+
+
 def get_memory_repository() -> MemoryRepository:
     return MySqlMemoryRepository()
 
@@ -63,6 +68,7 @@ def get_chat_service(
     travel_data: Annotated[TravelDataClient, Depends(get_travel_data_client)],
     models: Annotated[ModelRepository, Depends(get_model_repository)],
     memories: Annotated[MemoryService, Depends(get_memory_service)],
+    tool_repository: Annotated[ToolRepository, Depends(get_tool_repository)],
 ) -> ChatService:
     config = get_config()
     if not config.llm_mock:
@@ -74,7 +80,7 @@ def get_chat_service(
     return ChatService(
         repository,
         MockLLMClient(),
-        ToolRegistry(travel_data),
+        ToolRegistry(travel_data, tool_repository),
         StateMachine(),
         models=models,
         memories=memories,

@@ -33,6 +33,19 @@ class ModelListResponse(BaseModel):
     defaultModelCode: str | None = None
 
 
+class ToolResponse(BaseModel):
+    toolCode: str
+    toolName: str
+    description: str
+    inputSchema: dict[str, Any] = Field(default_factory=dict)
+    handlerType: str
+    timeoutMs: int
+
+
+class ToolListResponse(BaseModel):
+    list: List[ToolResponse] = Field(default_factory=list)
+
+
 class SessionListResponse(BaseModel):
     list: list[SessionResponse]
     pageNo: int

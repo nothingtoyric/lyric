@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TravelMind 智能客服 · Mock Demo</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark">TM</div>
+          <div>
+            <div class="brand-name">TravelMind 智能客服</div>
+            <div class="brand-sub">旅游全链路 · 对话式服务</div>
+          </div>
+        </div>
+        <div class="topbar-center">
+          <span class="mock-pill">MOCK MODE</span>
+          <span class="topbar-note">前端 Mock 演示，不连接真实后端</span>
+        </div>
+        <div class="topbar-right">
+          <label class="model-picker">
+            <span>模型</span>
+            <select id="modelSelect" aria-label="选择模型"></select>
+          </label>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <aside class="sidebar">
+          <button class="primary-btn" id="newSessionBtn">
+            <span class="plus">+</span> 新建会话
+          </button>
+          <div class="sidebar-section">
+            <div class="section-title">会话</div>
+            <div class="session-list" id="sessionList"></div>
+          </div>
+
+          <div class="sidebar-section memory-section">
+            <div class="section-title">
+              长期记忆
+              <span class="section-hint">跨会话</span>
+            </div>
+            <div class="memory-list" id="memoryList"></div>
+            <div class="memory-add">
+              <input id="memoryInput" type="text" placeholder="例如：偏好靠窗座位" />
+              <button id="addMemoryBtn" class="ghost-btn">记住</button>
+            </div>
+          </div>
+
+          <div class="sidebar-section tools-section">
+            <div class="section-title">工具注册表</div>
+            <div class="tool-list" id="toolList"></div>
+          </div>
+        </aside>
+
+        <main class="chat-panel">
+          <div class="chat-head">
+            <div>
+              <div class="chat-title" id="chatTitle">新会话</div>
+              <div class="chat-sub" id="chatSub">选择模型后开始对话</div>
+            </div>
+            <div class="chat-badges">
+              <span class="badge" id="modelBadge">DeepSeek V3</span>
+              <span class="badge" id="memoryBadge">短期记忆 0</span>
+            </div>
+          </div>
+
+          <div class="messages" id="messages"></div>
+
+          <div class="composer-wrap">
+            <div class="composer">
+              <textarea
+                id="composer"
+                rows="1"
+                placeholder="问酒店、查订单、看行程、申请退款或提交工单…"
+                aria-label="输入消息"
+              ></textarea>
+              <button id="sendBtn" class="send-btn" aria-label="发送">发送</button>
+            </div>
+            <div class="composer-meta">
+              <label class="switch">
+                <input type="checkbox" id="streamToggle" checked />
+                <span>流式输出</span>
+              </label>
+              <span>Enter 发送 · Shift + Enter 换行</span>
+            </div>
+          </div>
+        </main>
+
+        <aside class="debug-panel">
+          <div class="debug-head">
+            <div>
+              <div class="section-title">调试面板</div>
+              <div class="section-hint">Intent · Flow · Tools · RAG</div>
+            </div>
+            <span class="live-dot">LIVE</span>
+          </div>
+          <div class="debug-card">
+            <div class="debug-label">当前意图</div>
+            <div class="debug-value" id="debugIntent">—</div>
+            <div class="debug-label">置信度</div>
+            <div class="debug-value" id="debugConfidence">—</div>
+            <div class="debug-label">流程状态</div>
+            <div class="debug-value" id="debugFlow">—</div>
+          </div>
+          <div class="debug-card">
+            <div class="debug-label">短期记忆</div>
+            <div class="debug-value" id="debugShortMemory">0 条消息</div>
+            <div class="debug-label">长期记忆命中</div>
+            <div class="debug-value" id="debugMemoryHits">—</div>
+          </div>
+          <div class="debug-card">
+            <div class="debug-label">工具调用</div>
+            <div class="debug-value" id="debugTools">—</div>
+          </div>
+          <div class="debug-card">
+            <div class="debug-label">RAG 来源</div>
+            <div class="debug-value" id="debugRag">—</div>
+          </div>
+          <div class="debug-tip">
+            提示：发送“查订单 ORD20250501001”“酒店可以提前入住吗”“记住我偏好靠窗座位”体验不同能力。
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./mock.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

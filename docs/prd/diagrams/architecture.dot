@@ -1,0 +1,52 @@
+digraph G {
+
+  graph [bgcolor="white", fontname="Microsoft YaHei", fontsize=17,
+         nodesep=0.42, ranksep=0.52, pad=0.35, dpi=220];
+  node [fontname="Microsoft YaHei", fontsize=13, penwidth=1.4,
+        margin="0.16,0.09"];
+  edge [fontname="Microsoft YaHei", fontsize=11, color="#0FA3A3",
+        penwidth=1.6, arrowsize=0.8];
+
+  rankdir=TB;
+  label="智能客服系统技术架构";
+  labelloc="t";
+  compound=true;
+
+  subgraph cluster_client {
+    label="前端层";
+    fontsize=14; color="#0FA3A3"; style="rounded,dashed";
+    ui [shape=box, style="rounded,filled", fillcolor="#EAF7F7", color="#0FA3A3", label="旅行客服 Web UI (Mock)\n会话 / 模型选择 / 流式 / 记忆 / 工具 / RAG"];
+  }
+
+  subgraph cluster_api {
+    label="API 层";
+    fontsize=14; color="#0FA3A3"; style="rounded,dashed";
+    api [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="FastAPI\nSessions / Chat / SSE / Work Orders"];
+    auth [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="X-User-Id\n用户校验"];
+  }
+
+  subgraph cluster_engine {
+    label="对话引擎";
+    fontsize=14; color="#D9A441"; style="rounded,dashed";
+    orch [shape=box, style="rounded,filled", fillcolor="#FFF7E6", color="#D9A441", label="ChatService\n编排 / 并发锁"];
+    sm [shape=box, style="rounded,filled", fillcolor="#FFF7E6", color="#D9A441", label="StateMachine\n槽位 / 流程"];
+    llm [shape=box, style="rounded,filled", fillcolor="#FFF7E6", color="#D9A441", label="LLM Adapter\nMock / 真实模型"];
+    mem [shape=box, style="rounded,filled", fillcolor="#FFF7E6", color="#D9A441", label="Memory\n短期 / 长期"];
+    rag [shape=box, style="rounded,filled", fillcolor="#FFF7E6", color="#D9A441", label="RAG\nFAQ / 知识库"];
+    tools [shape=box, style="rounded,filled", fillcolor="#FFF7E6", color="#D9A441", label="Tool Registry\n订单 / 退款 / 工单"];
+  }
+
+  subgraph cluster_data {
+    label="数据与外部服务";
+    fontsize=14; color="#7A95A8"; style="rounded,dashed";
+    mysql [shape=box, style="rounded,filled", fillcolor="#F3F6F8", color="#7A95A8", label="MySQL\ntravel-data + cs_* 表"];
+    td [shape=box, style="rounded,filled", fillcolor="#F3F6F8", color="#7A95A8", label="travel-data API\n业务数据"];
+    model [shape=box, style="rounded,filled", fillcolor="#F3F6F8", color="#7A95A8", label="LLM 服务\n模型列表"];
+    kb [shape=box, style="rounded,filled", fillcolor="#F3F6F8", color="#7A95A8", label="知识库\nFAQ / 文档"];
+  }
+
+  ui -> api; api -> auth; api -> orch;
+  orch -> sm; orch -> llm; orch -> mem; orch -> rag; orch -> tools;
+  mem -> mysql; rag -> kb; tools -> td; llm -> model;
+  sm -> mysql; api -> mysql;
+}

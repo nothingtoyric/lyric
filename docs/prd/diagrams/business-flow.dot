@@ -1,0 +1,32 @@
+digraph G {
+
+  graph [bgcolor="white", fontname="Microsoft YaHei", fontsize=17,
+         nodesep=0.42, ranksep=0.52, pad=0.35, dpi=220];
+  node [fontname="Microsoft YaHei", fontsize=13, penwidth=1.4,
+        margin="0.16,0.09"];
+  edge [fontname="Microsoft YaHei", fontsize=11, color="#0FA3A3",
+        penwidth=1.6, arrowsize=0.8];
+
+  rankdir=LR;
+  label="智能客服基本业务流程";
+  labelloc="t";
+  start [shape=ellipse, style="filled", fillcolor="#0FA3A3", color="#0FA3A3", fontcolor="white", label="旅客"];
+
+  a [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="选择模型\n新建会话"];
+  b [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="输入问题\n(文本/业务对象)"];
+  c [shape=diamond, style="filled", fillcolor="#FFF4D6", color="#D9A441", label="意图路由"];
+  d [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="简单问答 / 闲聊"];
+  e [shape=box, style="rounded,filled", fillcolor="#FFF7E6", color="#D9A441", label="任务型对话\n状态机 + 槽位"];
+  f [shape=box, style="rounded,filled", fillcolor="#FFF7E6", color="#D9A441", label="工具调用 / RAG"];
+  g [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="模型生成回复"];
+  h [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="SSE 流式输出"];
+  i [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="更新短期 / 长期记忆"];
+  end [shape=ellipse, style="filled", fillcolor="#D9A441", color="#D9A441", fontcolor="white", label="结束"];
+
+  start -> a -> b -> c;
+  c -> d [label="问答"];
+  c -> e [label="任务"];
+  c -> f [label="知识/工具"];
+  d -> g; e -> f -> g;
+  g -> h -> i -> end;
+}

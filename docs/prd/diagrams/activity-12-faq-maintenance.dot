@@ -1,0 +1,32 @@
+digraph G {
+
+  graph [bgcolor="white", fontname="Microsoft YaHei", fontsize=17,
+         nodesep=0.42, ranksep=0.52, pad=0.35, dpi=220];
+  node [fontname="Microsoft YaHei", fontsize=13, penwidth=1.4,
+        margin="0.16,0.09"];
+  edge [fontname="Microsoft YaHei", fontsize=11, color="#0FA3A3",
+        penwidth=1.6, arrowsize=0.8];
+
+  rankdir=TB;
+  label="活动图：FAQ / 知识库维护（运营，规划中）";
+  labelloc="t";
+  labeljust="c";
+  start [shape=ellipse, style="filled", fillcolor="#0FA3A3",
+         color="#0FA3A3", fontcolor="white", label="开始", width=0.9];
+  end [shape=ellipse, style="filled", fillcolor="#D9A441",
+       color="#D9A441", fontcolor="white", label="结束", width=0.9];
+  
+  login [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="运营人员进入管理页"];
+  choose [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="选择 FAQ / 知识库内容"];
+  edit [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="新增 / 编辑内容"];
+  review [shape=diamond, style="filled", fillcolor="#FFF4D6", color="#D9A441", label="审核通过?"];
+  revise [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="返回修改"];
+  publish [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="发布并更新检索索引"];
+  audit [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="记录操作审计"];
+  start -> login -> choose -> edit -> review;
+  review -> publish [label="是"];
+  review -> revise [label="否"];
+  revise -> edit;
+  publish -> audit -> end;
+
+}

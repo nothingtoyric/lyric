@@ -1,0 +1,41 @@
+digraph G {
+
+  graph [bgcolor="white", fontname="Microsoft YaHei", fontsize=17,
+         nodesep=0.42, ranksep=0.52, pad=0.35, dpi=220];
+  node [fontname="Microsoft YaHei", fontsize=13, penwidth=1.4,
+        margin="0.16,0.09"];
+  edge [fontname="Microsoft YaHei", fontsize=11, color="#0FA3A3",
+        penwidth=1.6, arrowsize=0.8];
+
+  rankdir=TB;
+  label="活动图：会话恢复与流程切换";
+  labelloc="t";
+  labeljust="c";
+  start [shape=ellipse, style="filled", fillcolor="#0FA3A3",
+         color="#0FA3A3", fontcolor="white", label="开始", width=0.9];
+  end [shape=ellipse, style="filled", fillcolor="#D9A441",
+       color="#D9A441", fontcolor="white", label="结束", width=0.9];
+  
+  input [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="用户新输入"];
+  active [shape=diamond, style="filled", fillcolor="#FFF4D6", color="#D9A441", label="存在活动流程?"];
+  newtask [shape=diamond, style="filled", fillcolor="#FFF4D6", color="#D9A441", label="明确新任务?"];
+  slot [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="按当前流程填充槽位"];
+  suspend [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="暂存当前流程 (suspended)"];
+  startnew [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="启动新流程"];
+  complete [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="新流程完成/取消"];
+  prompt [shape=diamond, style="filled", fillcolor="#FFF4D6", color="#D9A441", label="提示恢复挂起流程?"];
+  resume [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="恢复栈顶流程与槽位"];
+  endflow [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="保持挂起 / 结束"];
+  start -> input -> active;
+  active -> newtask [label="是"];
+  active -> end [label="否"];
+  newtask -> slot [label="否"];
+  slot -> end;
+  newtask -> suspend [label="是"];
+  suspend -> startnew -> complete -> prompt;
+  prompt -> resume [label="是"];
+  prompt -> endflow [label="否"];
+  resume -> end;
+  endflow -> end;
+
+}

@@ -1,0 +1,36 @@
+digraph G {
+
+  graph [bgcolor="white", fontname="Microsoft YaHei", fontsize=17,
+         nodesep=0.42, ranksep=0.52, pad=0.35, dpi=220];
+  node [fontname="Microsoft YaHei", fontsize=13, penwidth=1.4,
+        margin="0.16,0.09"];
+  edge [fontname="Microsoft YaHei", fontsize=11, color="#0FA3A3",
+        penwidth=1.6, arrowsize=0.8];
+
+  rankdir=TB;
+  label="活动图：长期记忆";
+  labelloc="t";
+  labeljust="c";
+  start [shape=ellipse, style="filled", fillcolor="#0FA3A3",
+         color="#0FA3A3", fontcolor="white", label="开始", width=0.9];
+  end [shape=ellipse, style="filled", fillcolor="#D9A441",
+       color="#D9A441", fontcolor="white", label="结束", width=0.9];
+  
+  msg [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="对话 / 用户操作"];
+  candidate [shape=diamond, style="filled", fillcolor="#FFF4D6", color="#D9A441", label="发现可记忆信息?"];
+  confirm [shape=diamond, style="filled", fillcolor="#FFF4D6", color="#D9A441", label="需要用户确认?"];
+  ask [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="询问是否记住"];
+  store [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="写入长期记忆库"];
+  retrieve [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="下一轮按用户/主题检索记忆"];
+  inject [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="注入模型上下文"];
+  answer [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="生成个性化回复"];
+  skip [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="仅保留短期上下文"];
+  start -> msg -> candidate;
+  candidate -> confirm [label="是"];
+  confirm -> ask [label="是"];
+  ask -> store -> retrieve -> inject -> answer -> end;
+  confirm -> store [label="否/自动记忆"];
+  candidate -> skip [label="否"];
+  skip -> end;
+
+}

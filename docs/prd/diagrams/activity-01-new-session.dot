@@ -1,0 +1,32 @@
+digraph G {
+
+  graph [bgcolor="white", fontname="Microsoft YaHei", fontsize=17,
+         nodesep=0.42, ranksep=0.52, pad=0.35, dpi=220];
+  node [fontname="Microsoft YaHei", fontsize=13, penwidth=1.4,
+        margin="0.16,0.09"];
+  edge [fontname="Microsoft YaHei", fontsize=11, color="#0FA3A3",
+        penwidth=1.6, arrowsize=0.8];
+
+  rankdir=TB;
+  label="活动图：新建会话（UC-01）";
+  labelloc="t";
+  labeljust="c";
+  start [shape=ellipse, style="filled", fillcolor="#0FA3A3",
+         color="#0FA3A3", fontcolor="white", label="开始", width=0.9];
+  end [shape=ellipse, style="filled", fillcolor="#D9A441",
+       color="#D9A441", fontcolor="white", label="结束", width=0.9];
+  
+  open [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="打开智能助手"];
+  click [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="点击“新建会话”"];
+  init [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="生成会话编号，绑定旅客与模型"];
+  state [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="初始化消息历史 / 流程 / 短期记忆"];
+  save [shape=diamond, style="filled", fillcolor="#FFF4D6", color="#D9A441", label="保存成功?"];
+  chat [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="进入对话界面"];
+  error [shape=box, style="rounded,filled", fillcolor="#FDE8E8", color="#C0392B", label="提示创建失败，可重试"];
+  start -> open -> click -> init -> state -> save;
+  save -> chat [label="是"];
+  save -> error [label="否"];
+  chat -> end;
+  error -> end;
+
+}

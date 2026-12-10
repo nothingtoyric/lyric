@@ -1,0 +1,37 @@
+digraph G {
+
+  graph [bgcolor="white", fontname="Microsoft YaHei", fontsize=17,
+         nodesep=0.42, ranksep=0.52, pad=0.35, dpi=220];
+  node [fontname="Microsoft YaHei", fontsize=13, penwidth=1.4,
+        margin="0.16,0.09"];
+  edge [fontname="Microsoft YaHei", fontsize=11, color="#0FA3A3",
+        penwidth=1.6, arrowsize=0.8];
+
+  rankdir=TB;
+  label="活动图：工单提交与查询";
+  labelloc="t";
+  labeljust="c";
+  start [shape=ellipse, style="filled", fillcolor="#0FA3A3",
+         color="#0FA3A3", fontcolor="white", label="开始", width=0.9];
+  end [shape=ellipse, style="filled", fillcolor="#D9A441",
+       color="#D9A441", fontcolor="white", label="结束", width=0.9];
+  
+  intent [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="识别工单意图"];
+  type [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="确定工单类型"];
+  order [shape=diamond, style="filled", fillcolor="#FFF4D6", color="#D9A441", label="需要关联订单?"];
+  collect [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="收集/校验订单号与描述"];
+  desc [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="收集问题描述"];
+  confirm [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="复述并确认"];
+  create [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="幂等创建工单"];
+  reply [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="返回工单号与处理预期"];
+  query [shape=diamond, style="filled", fillcolor="#FFF4D6", color="#D9A441", label="用户查询进度?"];
+  status [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="返回工单状态"];
+  start -> intent -> type -> order;
+  order -> collect [label="是"];
+  order -> desc [label="否"];
+  collect -> desc -> confirm -> create -> reply -> query;
+  query -> status [label="是"];
+  query -> end [label="否"];
+  status -> end;
+
+}

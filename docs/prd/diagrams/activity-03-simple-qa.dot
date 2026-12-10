@@ -1,0 +1,27 @@
+digraph G {
+
+  graph [bgcolor="white", fontname="Microsoft YaHei", fontsize=17,
+         nodesep=0.42, ranksep=0.52, pad=0.35, dpi=220];
+  node [fontname="Microsoft YaHei", fontsize=13, penwidth=1.4,
+        margin="0.16,0.09"];
+  edge [fontname="Microsoft YaHei", fontsize=11, color="#0FA3A3",
+        penwidth=1.6, arrowsize=0.8];
+
+  rankdir=TB;
+  label="活动图：简单问答（UC-03）";
+  labelloc="t";
+  labeljust="c";
+  start [shape=ellipse, style="filled", fillcolor="#0FA3A3",
+         color="#0FA3A3", fontcolor="white", label="开始", width=0.9];
+  end [shape=ellipse, style="filled", fillcolor="#D9A441",
+       color="#D9A441", fontcolor="white", label="结束", width=0.9];
+  
+  input [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="旅客输入问题"];
+  intent [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="识别为闲聊 / 简单问答"];
+  context [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="组装系统提示词与短期记忆"];
+  call [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="调用所选模型"];
+  reply [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="生成自然语言回复"];
+  save [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="保存用户/助手消息"];
+  start -> input -> intent -> context -> call -> reply -> save -> end;
+
+}

@@ -1,0 +1,34 @@
+digraph G {
+
+  graph [bgcolor="white", fontname="Microsoft YaHei", fontsize=17,
+         nodesep=0.42, ranksep=0.52, pad=0.35, dpi=220];
+  node [fontname="Microsoft YaHei", fontsize=13, penwidth=1.4,
+        margin="0.16,0.09"];
+  edge [fontname="Microsoft YaHei", fontsize=11, color="#0FA3A3",
+        penwidth=1.6, arrowsize=0.8];
+
+  rankdir=TB;
+  label="活动图：工单处理（客服，规划中）";
+  labelloc="t";
+  labeljust="c";
+  start [shape=ellipse, style="filled", fillcolor="#0FA3A3",
+         color="#0FA3A3", fontcolor="white", label="开始", width=0.9];
+  end [shape=ellipse, style="filled", fillcolor="#D9A441",
+       color="#D9A441", fontcolor="white", label="结束", width=0.9];
+  
+  login [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="客服人员登录工作台"];
+  list [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="查看工单列表"];
+  claim [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="领取 / 分配工单"];
+  detail [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="查看订单与对话上下文"];
+  contact [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="联系旅客 / 处理问题"];
+  resolve [shape=diamond, style="filled", fillcolor="#FFF4D6", color="#D9A441", label="处理完成?"];
+  close [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="填写处理结果并关闭"];
+  escalate [shape=box, style="rounded,filled", fillcolor="#FDE8E8", color="#C0392B", label="升级 / 转交"];
+  audit [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="记录处理审计"];
+  start -> login -> list -> claim -> detail -> contact -> resolve;
+  resolve -> close [label="是"];
+  resolve -> escalate [label="否"];
+  close -> audit -> end;
+  escalate -> audit;
+
+}

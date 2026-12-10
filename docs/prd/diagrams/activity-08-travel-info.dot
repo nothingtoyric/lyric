@@ -1,0 +1,38 @@
+digraph G {
+
+  graph [bgcolor="white", fontname="Microsoft YaHei", fontsize=17,
+         nodesep=0.42, ranksep=0.52, pad=0.35, dpi=220];
+  node [fontname="Microsoft YaHei", fontsize=13, penwidth=1.4,
+        margin="0.16,0.09"];
+  edge [fontname="Microsoft YaHei", fontsize=11, color="#0FA3A3",
+        penwidth=1.6, arrowsize=0.8];
+
+  rankdir=TB;
+  label="活动图：出行信息查询";
+  labelloc="t";
+  labeljust="c";
+  start [shape=ellipse, style="filled", fillcolor="#0FA3A3",
+         color="#0FA3A3", fontcolor="white", label="开始", width=0.9];
+  end [shape=ellipse, style="filled", fillcolor="#D9A441",
+       color="#D9A441", fontcolor="white", label="结束", width=0.9];
+  
+  intent [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="识别出行信息意图"];
+  mode [shape=diamond, style="filled", fillcolor="#FFF4D6", color="#D9A441", label="按订单号还是日期?"];
+  by_order [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="查询订单明细快照"];
+  by_date [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="按出行日期查询本人行程"];
+  group [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="按订单/时间组织行程"];
+  reply [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="返回日期/产品/出行人"];
+  empty [shape=diamond, style="filled", fillcolor="#FFF4D6", color="#D9A441", label="有结果?"];
+  none [shape=box, style="rounded,filled", fillcolor="#FDE8E8", color="#C0392B", label="告知当天无安排 / 换日期"];
+  start -> intent -> mode;
+  mode -> by_order [label="订单号"];
+  mode -> by_date [label="日期"];
+  by_order -> group;
+  by_date -> group;
+  group -> empty;
+  empty -> reply [label="是"];
+  empty -> none [label="否"];
+  reply -> end;
+  none -> end;
+
+}

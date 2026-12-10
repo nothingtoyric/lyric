@@ -1,0 +1,37 @@
+digraph G {
+
+  graph [bgcolor="white", fontname="Microsoft YaHei", fontsize=17,
+         nodesep=0.42, ranksep=0.52, pad=0.35, dpi=220];
+  node [fontname="Microsoft YaHei", fontsize=13, penwidth=1.4,
+        margin="0.16,0.09"];
+  edge [fontname="Microsoft YaHei", fontsize=11, color="#0FA3A3",
+        penwidth=1.6, arrowsize=0.8];
+
+  rankdir=TB;
+  label="活动图：选择模型（UC-02）";
+  labelloc="t";
+  labeljust="c";
+  start [shape=ellipse, style="filled", fillcolor="#0FA3A3",
+         color="#0FA3A3", fontcolor="white", label="开始", width=0.9];
+  end [shape=ellipse, style="filled", fillcolor="#D9A441",
+       color="#D9A441", fontcolor="white", label="结束", width=0.9];
+  
+  open [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="打开模型选择器"];
+  load [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="读取系统已配置模型列表"];
+  available [shape=diamond, style="filled", fillcolor="#FFF4D6", color="#D9A441", label="存在启用模型?"];
+  select [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="从列表中选择模型"];
+  valid [shape=diamond, style="filled", fillcolor="#FFF4D6", color="#D9A441", label="modelCode 合法?"];
+  bind [shape=box, style="rounded,filled", fillcolor="#EAF2F8", color="#0B1F3A", label="绑定模型到会话"];
+  no [shape=box, style="rounded,filled", fillcolor="#FDE8E8", color="#C0392B", label="提示无可用模型 / 联系管理员"];
+  invalid [shape=box, style="rounded,filled", fillcolor="#FDE8E8", color="#C0392B", label="拒绝并提示重新选择"];
+  start -> open -> load -> available;
+  available -> select [label="是"];
+  available -> no [label="否"];
+  select -> valid;
+  valid -> bind [label="是"];
+  valid -> invalid [label="否"];
+  invalid -> select;
+  bind -> end;
+  no -> end;
+
+}

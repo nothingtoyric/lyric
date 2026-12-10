@@ -1,0 +1,93 @@
+graph G {
+
+  graph [bgcolor="white", fontname="Microsoft YaHei", fontsize=17,
+         nodesep=0.42, ranksep=0.52, pad=0.35, dpi=220];
+  node [fontname="Microsoft YaHei", fontsize=13, penwidth=1.4,
+        margin="0.16,0.09"];
+  edge [fontname="Microsoft YaHei", fontsize=11, color="#0FA3A3",
+        penwidth=1.6, arrowsize=0.8];
+
+  rankdir=LR;
+  label="旅游智能客服系统 用例图";
+  labelloc="t";
+  labeljust="c";
+
+  traveler [shape=box, style="rounded,filled", fillcolor="#0B1F3A",
+            color="#0B1F3A", fontcolor="white", label="旅客", width=1.3, height=0.6];
+  service [shape=box, style="rounded,filled", fillcolor="#123B5E",
+           color="#123B5E", fontcolor="white", label="客服人员", width=1.4, height=0.6];
+  operator [shape=box, style="rounded,filled", fillcolor="#123B5E",
+            color="#123B5E", fontcolor="white", label="运营人员", width=1.4, height=0.6];
+  travel_data [shape=box, style="rounded,filled", fillcolor="#F3F6F8",
+               color="#7A95A8", label="travel-data\n业务数据服务", width=1.8];
+  llm [shape=box, style="rounded,filled", fillcolor="#F3F6F8",
+       color="#7A95A8", label="LLM 模型服务", width=1.6];
+  knowledge [shape=box, style="rounded,filled", fillcolor="#F3F6F8",
+             color="#7A95A8", label="FAQ / 知识库", width=1.5];
+
+  subgraph cluster_system {
+    label="智能客服系统";
+    fontname="Microsoft YaHei";
+    fontsize=16;
+    color="#0FA3A3";
+    style="rounded,dashed";
+    margin=18;
+
+    uc_session [shape=ellipse, style="filled", fillcolor="#EAF7F7",
+                color="#0FA3A3", label="新建会话"];
+    uc_model [shape=ellipse, style="filled", fillcolor="#EAF7F7",
+              color="#0FA3A3", label="选择模型"];
+    uc_qa [shape=ellipse, style="filled", fillcolor="#EAF7F7",
+           color="#0FA3A3", label="简单问答"];
+    uc_stream [shape=ellipse, style="filled", fillcolor="#EAF7F7",
+               color="#0FA3A3", label="流式输出"];
+    uc_short [shape=ellipse, style="filled", fillcolor="#EAF7F7",
+              color="#0FA3A3", label="短期记忆"];
+    uc_long [shape=ellipse, style="filled", fillcolor="#EAF7F7",
+             color="#0FA3A3", label="长期记忆"];
+    uc_tool [shape=ellipse, style="filled", fillcolor="#FFF7E6",
+             color="#D9A441", label="自定义工具调用"];
+    uc_rag [shape=ellipse, style="filled", fillcolor="#FFF7E6",
+            color="#D9A441", label="RAG 知识检索"];
+    uc_order [shape=ellipse, style="filled", fillcolor="#EAF7F7",
+              color="#0FA3A3", label="订单状态查询"];
+    uc_travel [shape=ellipse, style="filled", fillcolor="#EAF7F7",
+               color="#0FA3A3", label="出行信息查询"];
+    uc_refund [shape=ellipse, style="filled", fillcolor="#EAF7F7",
+               color="#0FA3A3", label="退款申请"];
+    uc_wo [shape=ellipse, style="filled", fillcolor="#EAF7F7",
+           color="#0FA3A3", label="工单提交"];
+    uc_wo_q [shape=ellipse, style="filled", fillcolor="#EAF7F7",
+             color="#0FA3A3", label="工单查询"];
+    uc_resume [shape=ellipse, style="filled", fillcolor="#EAF7F7",
+               color="#0FA3A3", label="会话恢复 / 流程切换"];
+    uc_faq_admin [shape=ellipse, style="filled", fillcolor="#F3F6F8",
+                  color="#7A95A8", label="FAQ / 知识库维护"];
+    uc_wo_handle [shape=ellipse, style="filled", fillcolor="#F3F6F8",
+                  color="#7A95A8", label="工单处理"];
+  }
+
+  traveler -- uc_session;
+  traveler -- uc_model;
+  traveler -- uc_qa;
+  traveler -- uc_stream;
+  traveler -- uc_short;
+  traveler -- uc_long;
+  traveler -- uc_order;
+  traveler -- uc_travel;
+  traveler -- uc_refund;
+  traveler -- uc_wo;
+  traveler -- uc_wo_q;
+  traveler -- uc_resume;
+  service -- uc_wo_handle [style=dashed];
+  service -- uc_wo_q [style=dashed];
+  operator -- uc_faq_admin [style=dashed];
+  operator -- uc_rag [style=dashed];
+  uc_model -- llm [style=dashed, arrowhead=none];
+  uc_qa -- llm [style=dashed, arrowhead=none];
+  uc_tool -- travel_data [style=dashed, arrowhead=none];
+  uc_order -- travel_data [style=dashed, arrowhead=none];
+  uc_travel -- travel_data [style=dashed, arrowhead=none];
+  uc_refund -- travel_data [style=dashed, arrowhead=none];
+  uc_rag -- knowledge [style=dashed, arrowhead=none];
+}

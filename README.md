@@ -48,6 +48,21 @@ uv run -m app.main  # 启动服务
 - Swagger UI：`http://127.0.0.1:8000/docs`
 - OpenAPI JSON：`http://127.0.0.1:8000/openapi.json`
 
+## 智能客服服务（Phase 1）
+
+仓库内新增 `customer_service` 独立服务（默认端口 `8001`），提供会话管理与非流式对话接口，Phase 1 支持订单状态查询多轮流程。
+
+- 启动说明：[`customer_service/README.md`](./customer_service/README.md)
+- 产品需求：[`docs/prd/INTELLIGENT_CUSTOMER_SERVICE_PRD_V1.md`](./docs/prd/INTELLIGENT_CUSTOMER_SERVICE_PRD_V1.md)
+- 实施计划：[`docs/superpowers/plans/2026-12-09-customer-service-foundation.md`](./docs/superpowers/plans/2026-12-09-customer-service-foundation.md)
+
+快速启动：
+
+```bash
+uv run python -m customer_service.init_db
+uv run uvicorn customer_service.main:app --host 0.0.0.0 --port 8001
+```
+
 ## 数据定义
 ### 基础维度
 表说明：

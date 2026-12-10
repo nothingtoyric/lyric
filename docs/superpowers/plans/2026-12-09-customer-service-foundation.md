@@ -1169,7 +1169,7 @@ Expected: FAIL until the fixture/wiring is complete.
 
 - [ ] **Step 4: Run the full CS test suite**
 
-Run: `uv run pytest tests/customer_service -v`
+Run: `uv run pytest tests/cs -v`
 Expected: PASS (schema/API tests require MySQL and seeded users; pure unit tests always run)
 
 - [ ] **Step 5: Run the existing travel-data test suite**

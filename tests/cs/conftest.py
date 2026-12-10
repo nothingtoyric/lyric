@@ -3,13 +3,38 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 import app.database as database_module
 from app.database import fetch_all, fetch_one
+from customer_service.dependencies import get_travel_data_client
 from customer_service.init_db import init_cs_schema
 from customer_service.main import app as cs_app
+from customer_service.tools.travel_data import TravelDataClient
+
+MOCK_ORDERS = {
+    "list": [{"orderId": 7, "orderNo": "ORD0000000001", "statusCode": "paid"}],
+    "pageNo": 1,
+    "pageSize": 100,
+    "total": 1,
+}
+MOCK_ORDER_DETAIL = {
+    "orderId": 7,
+    "orderNo": "ORD0000000001",
+    "statusCode": "paid",
+    "payableAmount": 899.0,
+    "items": [],
+}
+
+
+def _mock_travel_data_handler(request: httpx.Request) -> httpx.Response:
+    if request.url.path.endswith("/orders"):
+        return httpx.Response(200, json=MOCK_ORDERS)
+    if request.url.path.endswith("/orders/7"):
+        return httpx.Response(200, json=MOCK_ORDER_DETAIL)
+    return httpx.Response(404, json={"detail": "not found"})
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
@@ -76,3 +101,16 @@ def other_user_id():
     if len(rows) < 2:
         pytest.skip("测试数据库少于两个可用用户")
     return int(rows[1]["id"])
+
+
+@pytest.fixture
+def fake_travel_data():
+    client = TravelDataClient(
+        "http://travel-data/api/v1",
+        transport=httpx.MockTransport(_mock_travel_data_handler),
+    )
+    cs_app.dependency_overrides[get_travel_data_client] = lambda: client
+    try:
+        yield client
+    finally:
+        cs_app.dependency_overrides.pop(get_travel_data_client, None)

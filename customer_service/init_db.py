@@ -22,3 +22,8 @@ def init_cs_schema() -> None:
         raise
     finally:
         conn.close()
+
+
+if __name__ == "__main__":
+    init_cs_schema()
+    print("customer service schema initialized")

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import replace
 from typing import Any
@@ -19,6 +20,7 @@ from customer_service.llm.base import (
 )
 from customer_service.repositories.chat import ChatRepository, NewMessage, SessionRecord
 from customer_service.repositories.models import ModelRepository
+from customer_service.repositories.traces import TraceRepository
 from customer_service.schemas import (
     ChatFlowResponse,
     ChatResponse,
@@ -86,6 +88,7 @@ class ChatService:
         models: ModelRepository | None = None,
         memories: MemoryService | None = None,
         rag: RagService | None = None,
+        traces: TraceRepository | None = None,
     ):
         self.repository = repository
         self.llm = llm
@@ -94,6 +97,7 @@ class ChatService:
         self.models = models
         self.memories = memories
         self.rag = rag
+        self.traces = traces
 
     async def handle(
         self, user_id: int, session_id: int, request: MessageRequest
@@ -179,6 +183,7 @@ class ChatService:
     async def _handle(
         self, user_id: int, session_id: int, request: MessageRequest
     ) -> ChatResponse:
+        started_at = time.perf_counter()
         text = self._extract_text(request)
 
         session = self.repository.get_session_for_user(session_id, user_id)
@@ -223,6 +228,7 @@ class ChatService:
                 create_flow=False,
                 tool_results=[],
                 memories_used=[record],
+                started_at=started_at,
             )
 
         context = LLMContext(
@@ -265,6 +271,7 @@ class ChatService:
                 create_flow=False,
                 tool_results=[],
                 memories_used=memories_for_turn,
+                started_at=started_at,
             )
 
         if active_flow is None and interpretation.intent in {
@@ -295,6 +302,7 @@ class ChatService:
                 tool_results=[],
                 memories_used=memories_for_turn,
                 rag_results=rag_hits,
+                started_at=started_at,
             )
 
         decision = self.state_machine.decide(active_flow, interpretation)
@@ -394,6 +402,7 @@ class ChatService:
             create_flow=create_flow,
             tool_results=tool_results,
             memories_used=memories_for_turn,
+            started_at=started_at,
         )
 
     def _finish_turn(
@@ -410,6 +419,7 @@ class ChatService:
         tool_results: list[ToolResultResponse],
         memories_used: list[MemoryRecord],
         rag_results: list[RagHit] | None = None,
+        started_at: float | None = None,
     ) -> ChatResponse:
         user_message = NewMessage(
             role="user",
@@ -435,6 +445,38 @@ class ChatService:
             flow=flow,
             create_flow=create_flow,
         )
+
+        if self.traces is not None:
+            tool_name = tool_results[0].tool if tool_results else None
+            status_code = (
+                "failure"
+                if any(tool.status == "failure" for tool in tool_results)
+                else "success"
+            )
+            self.traces.record(
+                session_id=session_id,
+                model_code=session.model_code,
+                intent=interpretation.intent.value,
+                flow_code=flow.flow_code.value if flow is not None else None,
+                action="tool" if tool_results else "reply",
+                tool_name=tool_name,
+                status_code=status_code,
+                memory_refs=[record.id for record in memories_used],
+                rag_refs=[
+                    {
+                        "sourceType": hit.source_type,
+                        "sourceId": hit.source_id,
+                        "title": hit.title,
+                        "score": hit.score,
+                    }
+                    for hit in (rag_results or [])
+                ],
+                latency_ms=(
+                    int((time.perf_counter() - started_at) * 1000)
+                    if started_at is not None
+                    else 0
+                ),
+            )
 
         active_after = self.repository.get_active_flow(session_id)
         suspended_after = self.repository.list_suspended_flows(session_id)

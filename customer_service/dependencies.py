@@ -13,6 +13,7 @@ from .repositories.memories import MemoryRepository, MySqlMemoryRepository
 from .repositories.models import ModelRepository, MySqlModelRepository
 from .repositories.rag import MySqlRagRepository, RagRepository
 from .repositories.tools import MySqlToolRepository, ToolRepository
+from .repositories.traces import MySqlTraceRepository, TraceRepository
 from .services.chat import ChatService
 from .services.memory import MemoryService
 from .services.rag import RagService
@@ -65,6 +66,10 @@ def get_rag_service(
     return RagService(repository)
 
 
+def get_trace_repository() -> TraceRepository:
+    return MySqlTraceRepository()
+
+
 def get_memory_repository() -> MemoryRepository:
     return MySqlMemoryRepository()
 
@@ -82,6 +87,7 @@ def get_chat_service(
     memories: Annotated[MemoryService, Depends(get_memory_service)],
     tool_repository: Annotated[ToolRepository, Depends(get_tool_repository)],
     rag: Annotated[RagService, Depends(get_rag_service)],
+    traces: Annotated[TraceRepository, Depends(get_trace_repository)],
 ) -> ChatService:
     config = get_config()
     if not config.llm_mock:
@@ -98,4 +104,5 @@ def get_chat_service(
         models=models,
         memories=memories,
         rag=rag,
+        traces=traces,
     )

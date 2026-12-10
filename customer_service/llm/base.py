@@ -22,6 +22,7 @@ class LLMContext:
     active_flow: FlowSnapshot | None = None
     recent_messages: tuple[dict[str, Any], ...] = ()
     user_id: int | None = None
+    model_code: str | None = None
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,7 @@ class ReplyContext:
     slots: dict[str, Any]
     tool_result: dict[str, Any] | None = None
     clarification: str | None = None
+    model_code: str | None = None
 
 
 class LLMClient(Protocol):

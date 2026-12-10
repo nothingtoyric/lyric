@@ -9,6 +9,7 @@ from .domain.state_machine import StateMachine
 from .errors import AppError
 from .llm.mock import MockLLMClient
 from .repositories.chat import ChatRepository, MySqlChatRepository
+from .repositories.models import ModelRepository, MySqlModelRepository
 from .services.chat import ChatService
 from .tools.registry import ToolRegistry
 from .tools.travel_data import TravelDataClient, TravelDataError
@@ -41,9 +42,14 @@ def get_chat_repository() -> ChatRepository:
     return MySqlChatRepository()
 
 
+def get_model_repository() -> ModelRepository:
+    return MySqlModelRepository()
+
+
 def get_chat_service(
     repository: Annotated[ChatRepository, Depends(get_chat_repository)],
     travel_data: Annotated[TravelDataClient, Depends(get_travel_data_client)],
+    models: Annotated[ModelRepository, Depends(get_model_repository)],
 ) -> ChatService:
     config = get_config()
     if not config.llm_mock:
@@ -57,4 +63,5 @@ def get_chat_service(
         MockLLMClient(),
         ToolRegistry(travel_data),
         StateMachine(),
+        models=models,
     )

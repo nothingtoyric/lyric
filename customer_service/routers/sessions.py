@@ -6,14 +6,20 @@ from fastapi import APIRouter, Depends, Path, Query
 
 from app.utils import format_datetime
 
-from ..dependencies import get_chat_repository, get_current_user_id
+from ..dependencies import (
+    get_chat_repository,
+    get_current_user_id,
+    get_model_repository,
+)
 from ..domain.models import FlowSnapshot
 from ..errors import AppError
 from ..repositories.chat import ChatRepository, MessageRecord, SessionRecord
+from ..repositories.models import ModelRepository
 from ..schemas import (
     FlowStateResponse,
     MessageListResponse,
     MessageResponse,
+    SessionCreateRequest,
     SessionListResponse,
     SessionResponse,
     SessionStateResponse,
@@ -27,6 +33,7 @@ def _session_response(record: SessionRecord) -> SessionResponse:
         sessionId=record.id,
         sessionNo=record.session_no,
         userId=record.user_id,
+        modelCode=record.model_code,
         statusCode=record.status_code,
         createdAt=format_datetime(record.created_at) or "",
         updatedAt=format_datetime(record.updated_at) or "",
@@ -74,8 +81,25 @@ def _ensure_session(
 def create_session(
     current_user_id: Annotated[int, Depends(get_current_user_id)],
     repository: Annotated[ChatRepository, Depends(get_chat_repository)],
+    models: Annotated[ModelRepository, Depends(get_model_repository)],
+    request: SessionCreateRequest | None = None,
 ):
-    return _session_response(repository.create_session(current_user_id))
+    requested_code = request.modelCode if request is not None else None
+    if requested_code:
+        model = models.get(requested_code)
+        if model is None or model.status_code != "active":
+            raise AppError(400, "模型未配置或已停用", "VALIDATION_ERROR")
+    else:
+        model = models.get_default()
+        if model is None:
+            raise AppError(503, "系统未配置可用模型", "MODEL_UNAVAILABLE")
+
+    return _session_response(
+        repository.create_session(
+            current_user_id,
+            model_code=model.model_code,
+        )
+    )
 
 
 @router.get("", response_model=SessionListResponse)

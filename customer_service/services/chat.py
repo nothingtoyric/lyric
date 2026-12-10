@@ -12,7 +12,8 @@ from customer_service.llm.base import (
     LLMInterpretation,
     ReplyContext,
 )
-from customer_service.repositories.chat import ChatRepository, NewMessage
+from customer_service.repositories.chat import ChatRepository, NewMessage, SessionRecord
+from customer_service.repositories.models import ModelRepository
 from customer_service.schemas import (
     ChatFlowResponse,
     ChatResponse,
@@ -47,11 +48,13 @@ class ChatService:
         llm: LLMClient,
         tools: ToolRegistry,
         state_machine: StateMachine | None = None,
+        models: ModelRepository | None = None,
     ):
         self.repository = repository
         self.llm = llm
         self.tools = tools
         self.state_machine = state_machine or StateMachine()
+        self.models = models
 
     async def handle(
         self, user_id: int, session_id: int, request: MessageRequest
@@ -67,6 +70,7 @@ class ChatService:
         session = self.repository.get_session_for_user(session_id, user_id)
         if session is None:
             raise AppError(404, "会话不存在", "NOT_FOUND")
+        self._ensure_model_active(session)
 
         active_flow = self.repository.get_active_flow(session_id)
         recent_messages, _ = self.repository.list_messages(session_id, 1, 20)
@@ -78,6 +82,7 @@ class ChatService:
                 for message in recent_messages
             ),
             user_id=user_id,
+            model_code=session.model_code,
         )
         if request.messageType == "business_object":
             interpretation = LLMInterpretation(
@@ -117,6 +122,7 @@ class ChatService:
                         flow_code=flow.flow_code,
                         slots=flow.slots,
                         tool_result=result,
+                        model_code=session.model_code,
                     )
                 )
                 flow = replace(
@@ -149,6 +155,7 @@ class ChatService:
                     flow_code=flow.flow_code if flow else None,
                     slots=flow.slots if flow else {},
                     clarification=decision.prompt or interpretation.clarification,
+                    model_code=session.model_code,
                 )
             )
             if decision.action in {TurnAction.RESUME, TurnAction.SUSPEND} and decision.prompt:
@@ -192,6 +199,7 @@ class ChatService:
         return ChatResponse(
             messageId=saved.assistant_message_id,
             sessionId=session_id,
+            modelCode=session.model_code,
             reply=reply,
             intent=interpretation.intent.value,
             confidence=interpretation.confidence,
@@ -211,6 +219,17 @@ class ChatService:
                 suspendedFlows=suspended_responses,
             ),
         )
+
+    def _ensure_model_active(self, session: SessionRecord) -> None:
+        if self.models is None or session.model_code is None:
+            return
+        model = self.models.get(session.model_code)
+        if model is None or model.status_code != "active":
+            raise AppError(
+                409,
+                "当前会话模型已停用，请新建会话",
+                "MODEL_INACTIVE",
+            )
 
     @staticmethod
     def _extract_text(request: MessageRequest) -> str:

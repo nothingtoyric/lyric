@@ -23,6 +23,7 @@ class SessionRecord:
     created_at: datetime
     updated_at: datetime
     last_activity_at: datetime
+    model_code: str | None = None
 
 
 @dataclass(frozen=True)
@@ -59,7 +60,9 @@ class SavedTurn:
 
 
 class ChatRepository(Protocol):
-    def create_session(self, user_id: int) -> SessionRecord: ...
+    def create_session(
+        self, user_id: int, model_code: str | None = None
+    ) -> SessionRecord: ...
 
     def list_sessions(
         self, user_id: int, page_no: int, page_size: int
@@ -109,6 +112,7 @@ class MySqlChatRepository:
             created_at=row["created_at"],
             updated_at=row["updated_at"],
             last_activity_at=row["last_activity_at"],
+            model_code=row.get("model_code"),
         )
 
     @staticmethod
@@ -138,17 +142,20 @@ class MySqlChatRepository:
             stack_order=row["stack_order"],
         )
 
-    def create_session(self, user_id: int) -> SessionRecord:
+    def create_session(
+        self, user_id: int, model_code: str | None = None
+    ) -> SessionRecord:
         now = local_now()
         try:
             with db_cursor() as (_, cursor):
                 cursor.execute(
                     """
                     INSERT INTO cs_sessions (
-                        session_no, user_id, status_code, created_at, updated_at, last_activity_at
-                    ) VALUES (%s, %s, 'active', %s, %s, %s)
+                        session_no, user_id, model_code, status_code,
+                        created_at, updated_at, last_activity_at
+                    ) VALUES (%s, %s, %s, 'active', %s, %s, %s)
                     """,
-                    (make_no("CS"), user_id, now, now, now),
+                    (make_no("CS"), user_id, model_code, now, now, now),
                 )
                 session_id = cursor.lastrowid
         except pymysql.err.IntegrityError as exc:

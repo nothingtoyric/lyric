@@ -1,18 +1,36 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, List
 
 from pydantic import BaseModel, Field
+
+
+class SessionCreateRequest(BaseModel):
+    modelCode: str | None = None
 
 
 class SessionResponse(BaseModel):
     sessionId: int
     sessionNo: str
     userId: int
+    modelCode: str | None = None
     statusCode: str
     createdAt: str
     updatedAt: str
     lastActivityAt: str
+
+
+class ModelResponse(BaseModel):
+    modelCode: str
+    modelName: str
+    provider: str
+    capabilities: list[str] = Field(default_factory=list)
+    isDefault: bool = False
+
+
+class ModelListResponse(BaseModel):
+    list: List[ModelResponse] = Field(default_factory=list)
+    defaultModelCode: str | None = None
 
 
 class SessionListResponse(BaseModel):
@@ -80,6 +98,7 @@ class ToolResultResponse(BaseModel):
 class ChatResponse(BaseModel):
     messageId: int
     sessionId: int
+    modelCode: str | None = None
     reply: str
     intent: str
     confidence: float
